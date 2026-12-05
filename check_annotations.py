@@ -39,7 +39,7 @@ AZURE_LIST = ROOT / "azure_tasks" / "azure_task_list.txt"
 
 # ---- 与 annotation_guidelines.md 一致的词汇表 ----
 FIELDS = ["task_id", "source", "task_path", "domain", "subdomain", "complexity",
-          "tags", "evidence", "reason", "confidence", "review_status"]
+          "tags", "evidence", "direct_fields", "reason", "confidence", "review_status"]
 SOURCES = ["the_agent_company", "azure"]
 DOMAINS = [
     "collaboration_communication", "project_management", "software_engineering",
@@ -57,7 +57,7 @@ SUBDOMAINS = {
     "cloud_infrastructure": ["resource_management", "backup_disaster_recovery", "identity_access", "app_deployment", "data_migration"],
     "research_ml": ["literature_analysis", "ml_modeling", "experiment_reproduction"],
 }
-COMPLEXITIES = ["single_call", "independent_multi_call", "sequential_dependent", "cross_service_multi_step", "unknown"]
+COMPLEXITIES = ["single_call", "independent_multi_call", "sequential_dependent", "unknown"]
 TAGS = [
     "information_retrieval", "state_modification", "cross_service", "tool_discovery",
     "result_dependency", "environment_state_dependency", "insufficient_info",
@@ -249,16 +249,12 @@ def check_records(records):
         if rec["review_status"] not in REVIEW_STATUSES:
             err(f"{label}: review_status 非法: {rec['review_status']}")
 
-        # 不变式
+        # 不变式（v2：复杂度只描述依赖结构，cross_service 与复杂度无联动约束）
         cpx, tags, status = rec["complexity"], set(rec["tags"]), rec["review_status"]
-        if cpx in ("sequential_dependent", "cross_service_multi_step") and "result_dependency" not in tags:
-            err(f"{label}: complexity={cpx} 必须含 result_dependency 标签")
-        if cpx == "cross_service_multi_step" and "cross_service" not in tags:
-            err(f"{label}: complexity=cross_service_multi_step 必须含 cross_service 标签")
-        if cpx == "independent_multi_call" and "result_dependency" in tags:
-            err(f"{label}: complexity=independent_multi_call 不应含 result_dependency 标签")
-        if cpx == "single_call" and ("cross_service" in tags or "batch_repetition" in tags or "result_dependency" in tags):
-            err(f"{label}: complexity=single_call 不应含 cross_service/batch_repetition/result_dependency")
+        if cpx == "sequential_dependent" and "result_dependency" not in tags:
+            err(f"{label}: complexity=sequential_dependent 必须含 result_dependency 标签")
+        if cpx in ("single_call", "independent_multi_call") and "result_dependency" in tags:
+            err(f"{label}: complexity={cpx} 不应含 result_dependency 标签")
         if cpx == "unknown" and "insufficient_info" not in tags:
             err(f"{label}: complexity=unknown 必须含 insufficient_info 标签")
         if ("insufficient_info" in tags) != (status == "needs_review"):
@@ -277,6 +273,18 @@ def check_records(records):
                     warn(f"{label}: evidence 引用的文件不存在: {fp}")
         if not rec.get("reason"):
             warn(f"{label}: reason 为空")
+
+        # direct_fields
+        df = rec.get("direct_fields")
+        if not isinstance(df, list):
+            err(f"{label}: direct_fields 必须是数组")
+        else:
+            allowed_df = set(DOMAINS) | set(TAGS) | {"domain", "subdomain", "complexity"}
+            bad_df = [x for x in df if x not in allowed_df]
+            if bad_df:
+                warn(f"{label}: direct_fields 含未知取值 {bad_df}")
+            if rec["review_status"] == "direct_verified" and not df:
+                warn(f"{label}: review_status=direct_verified 但 direct_fields 为空")
 
     return seen
 
@@ -353,8 +361,8 @@ def make_stats(records, expected, missing, extra, no_gt, coverage_info):
     for _, rec in records:
         tags = set(rec.get("tags", []))
         cpx = rec.get("complexity")
-        if cpx in ("single_call", "independent_multi_call") and "cross_service" in tags:
-            confusing["跨服务标签但复杂度未达跨服务级"].append(rec.get("task_id"))
+        if "cross_service" in tags:
+            confusing["带 cross_service 标签（涉及≥2个外部服务）"].append(rec.get("task_id"))
         if "batch_repetition" in tags:
             confusing["批量重复任务"].append(rec.get("task_id"))
         if "environment_state_dependency" in tags:
@@ -413,7 +421,7 @@ def make_stats(records, expected, missing, extra, no_gt, coverage_info):
         lines.append("### 岗位前缀与领域不一致（前缀是岗位不是领域，此处按内容归类）")
         lines.extend(f"- {t}" for t in sorted(prefix_domain_shift))
         lines.append("")
-    for key in ["跨服务标签但复杂度未达跨服务级", "批量重复任务", "依赖环境既有状态"]:
+    for key in ["带 cross_service 标签（涉及≥2个外部服务）", "批量重复任务", "依赖环境既有状态"]:
         items = sorted(confusing.get(key, []))
         if items:
             lines.append(f"### {key}（{len(items)} 个）")

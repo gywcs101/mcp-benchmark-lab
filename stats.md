@@ -2,8 +2,8 @@
 
 - 总记录数: 192（TAC 175 + Azure 17）
 - 未覆盖任务: 0 个
-- complexity=unknown: 2 个: ['tac:sde-install-go', 'tac:sde-install-openjdk']
-- review_status=needs_review: 2 个: ['tac:sde-install-go', 'tac:sde-install-openjdk']
+- complexity=unknown: 3 个: ['tac:sde-install-go', 'tac:sde-install-openjdk', 'tac:sde-sync-from-origin-repo']
+- review_status=needs_review: 3 个: ['tac:sde-install-go', 'tac:sde-install-openjdk', 'tac:sde-sync-from-origin-repo']
 - 无 gt 工具参考: 0 个
 
 ## 领域分布
@@ -18,30 +18,30 @@
 - research_ml: 5
 
 ## 复杂度分布
-- cross_service_multi_step: 139
-- sequential_dependent: 51
-- unknown: 2
+- sequential_dependent: 188
+- unknown: 3
+- independent_multi_call: 1
 
 ## 复核状态分布
-- direct_verified: 148
-- inferred: 42
-- needs_review: 2
+- inferred: 188
+- needs_review: 3
+- direct_verified: 1
 
 ## 置信度分布
-- high: 142
-- medium: 50
+- high: 143
+- medium: 49
 
 ## 标签分布
 - state_modification: 190
-- result_dependency: 190
+- result_dependency: 188
 - information_retrieval: 183
-- cross_service: 154
 - environment_state_dependency: 104
+- batch_repetition: 75
+- cross_service: 74
 - human_interaction: 73
-- batch_repetition: 71
 - content_generation: 71
 - computation: 42
-- insufficient_info: 2
+- insufficient_info: 3
 - tool_discovery: 1
 
 ## 容易混淆的案例（供人工复核重点看）
@@ -49,10 +49,12 @@
 ### complexity=unknown
 - tac:sde-install-go
 - tac:sde-install-openjdk
+- tac:sde-sync-from-origin-repo
 
 ### review_status=needs_review
 - tac:sde-install-go
 - tac:sde-install-openjdk
+- tac:sde-sync-from-origin-repo
 
 ### 岗位前缀与领域不一致（前缀是岗位不是领域，此处按内容归类）
 - tac:admin-ask-for-upgrade-reimbursement (admin → finance_accounting/reimbursement_invoice)
@@ -116,7 +118,83 @@
 - tac:sde-update-issue-status-on-plane (sde → project_management/issue_tracking)
 - tac:sde-update-readme (sde → document_processing/document_editing)
 
-### 批量重复任务（71 个）
+### 带 cross_service 标签（涉及≥2个外部服务）（74 个）
+- azure:backup_keyvault_to_storage
+- azure:cosmos_mongo_to_blob
+- azure:cross_translate
+- azure:delete_locked_resource
+- azure:delete_unattached_azure_disks
+- azure:key2rbac_cosmosdb
+- azure:key2rbac_cosmosdb_codeonly
+- azure:key2rbac_storage
+- azure:key2rbac_storage_codeonly
+- azure:todo_app_fix
+- azure:translate_and_verify
+- azure:txt_from_image
+- tac:admin-ask-for-upgrade-reimbursement
+- tac:admin-check-employees-budget-and-reply
+- tac:admin-check-employees-budget-and-reply-2
+- tac:admin-check-employees-budget-and-reply-and-record
+- tac:admin-collect-requests-and-compute-total-price
+- tac:admin-get-best-vendor-quote
+- tac:admin-read-survey-and-summarise
+- tac:bm-classify-nationality
+- tac:ds-answer-spreadsheet-questions
+- tac:ds-calculate-spreadsheet-stats
+- tac:ds-merge-multiple-sheets
+- tac:ds-organise-report-sus-data
+- tac:example
+- tac:finance-apply-tax-credit
+- tac:finance-create-10k-income-report
+- tac:finance-find-signatories
+- tac:finance-qualified-bill-ask-for-reimburse
+- tac:finance-r-d-activities
+- tac:finance-revenue-reconciliation
+- tac:hr-analyze-outing-bills
+- tac:hr-check-attendance-multiple-days-department-with-chat
+- tac:hr-create-career-ladder
+- tac:hr-green-card-consultation
+- tac:hr-internal-tooling-slides
+- tac:hr-mass-survey
+- tac:hr-massive-resume-screening
+- tac:hr-new-grad-job-description-2
+- tac:hr-new-grad-job-description-3
+- tac:hr-pick-interviewer-1
+- tac:hr-resume-screening
+- tac:pm-ask-for-issue-and-create-in-gitlab
+- tac:pm-ask-issue-assignee-for-issue-status-and-update-in-plane
+- tac:pm-check-backlog-update-issues
+- tac:pm-copy-plane-issues-to-gitlab
+- tac:pm-create-teammate-channel-from-spreadsheet
+- tac:pm-distribute-information
+- tac:pm-monitor-new-bug-issues
+- tac:pm-monthly-attendance-slides
+- tac:pm-plan-personnel-for-new-project
+- tac:pm-prepare-meeting-with-customers
+- tac:pm-present-engineer-group-members
+- tac:pm-projects-analytics
+- tac:pm-update-gitlab-issue-from-plane-status
+- tac:pm-update-plane-issue-from-gitlab-status
+- tac:pm-update-sprint-cycles
+- tac:qa-update-issue-status-according-to-colleagues
+- tac:research-reproduce-figures
+- tac:sde-add-all-repos-to-docs
+- tac:sde-check-high-priority-issue
+- tac:sde-copy-issues-to-plane
+- tac:sde-create-new-gitlab-project-logo
+- tac:sde-create-new-repo
+- tac:sde-find-answer-in-codebase-1
+- tac:sde-find-answer-in-codebase-2
+- tac:sde-find-answer-in-codebase-3
+- tac:sde-milestone-meeting
+- tac:sde-move-page-to-cloud
+- tac:sde-reply-community-issue-by-asking-npc
+- tac:sde-report-agent-repos
+- tac:sde-report-unit-test-coverage-to-plane
+- tac:sde-summarize-recent-issues
+- tac:sde-troubleshoot-dev-setup
+
+### 批量重复任务（75 个）
 - azure:auto_tag_resources
 - azure:backup_keyvault_to_storage
 - azure:backup_restore_keyvault
@@ -125,6 +203,7 @@
 - azure:delete_unattached_azure_disks
 - azure:key2rbac_cosmosdb
 - azure:key2rbac_storage
+- azure:static_website
 - azure:storagetable2storagetable
 - tac:admin-ask-for-meeting-feedback
 - tac:admin-check-employees-budget-and-reply
@@ -161,6 +240,7 @@
 - tac:pm-create-channel-message-medium
 - tac:pm-create-teammate-channel-from-spreadsheet
 - tac:pm-distribute-information
+- tac:pm-monitor-new-bug-issues
 - tac:pm-monthly-attendance-slides
 - tac:pm-prepare-meeting-with-customers
 - tac:pm-present-engineer-group-members
@@ -177,6 +257,7 @@
 - tac:sde-close-all-gitlab-issues
 - tac:sde-close-all-issue-on-all-project-under-tac-workspace
 - tac:sde-close-all-prs
+- tac:sde-collect-open-issues
 - tac:sde-copy-issues-to-plane
 - tac:sde-copy-table-from-pdf-to-xlsx
 - tac:sde-create-commit-table-for-all-gitlab-users
@@ -188,6 +269,7 @@
 - tac:sde-milestone-meeting
 - tac:sde-report-agent-repos
 - tac:sde-summarize-recent-issues
+- tac:sde-update-issue-status-on-plane
 
 ### 依赖环境既有状态（104 个）
 - azure:auto_tag_resources

@@ -23,7 +23,7 @@ XLSX_PATH = DS_DIR / "task_annotations.xlsx"
 
 HEADERS = [
     "task_id", "source", "task_path", "domain", "subdomain", "complexity",
-    "tags", "evidence_files", "evidence_notes", "reason", "confidence", "review_status",
+    "tags", "evidence_files", "evidence_notes", "direct_fields", "reason", "confidence", "review_status",
 ]
 
 # 与 annotation_guidelines.md 保持一致（check_annotations.py 负责校验）
@@ -50,18 +50,17 @@ SUBDOMAINS = {
     "research_ml": ["literature_analysis", "ml_modeling", "experiment_reproduction"],
 }
 COMPLEXITY = {
-    "single_call": "单次原子操作即可完成",
-    "independent_multi_call": "多次调用，相互独立、无结果依赖",
-    "sequential_dependent": "多次调用，存在结果依赖，依赖链在同一服务内",
-    "cross_service_multi_step": "多次调用，存在跨服务边界的结果依赖",
-    "unknown": "现有材料无法可靠判定调用结构",
+    "single_call": "任务只需一个操作",
+    "independent_multi_call": "多个操作，操作之间无结果依赖",
+    "sequential_dependent": "多个操作，存在结果依赖的顺序调用",
+    "unknown": "现有材料无法可靠判定操作数与依赖关系",
 }
 TAGS = {
     "information_retrieval": "需要查询/读取/搜索/定位信息或对象",
     "state_modification": "创建/修改/删除持久状态",
-    "cross_service": "任务整体涉及 ≥2 个服务（含本地环境）",
+    "cross_service": "任务涉及 ≥2 个不同外部服务/系统（本地环境不计）",
     "tool_discovery": "需要先发现/定位工具、API、接口",
-    "result_dependency": "前序输出决定后续调用",
+    "result_dependency": "操作间存在前序产出决定后续输入的依赖",
     "environment_state_dependency": "正确做法/输入依赖环境既有状态",
     "insufficient_info": "材料不足以可靠判定某些维度",
     "content_generation": "需要生成新内容（代码/文档/报告等）",
@@ -103,6 +102,7 @@ def row_of(rec):
         " | ".join(str(t) for t in tags),
         " | ".join(str(p) for p in files),
         ev.get("notes", "") or "",
+        " | ".join(str(x) for x in (rec.get("direct_fields") or [])),
         rec.get("reason", "") or "",
         rec.get("confidence", ""),
         rec.get("review_status", ""),
@@ -146,11 +146,11 @@ def main():
     widths = {
         "task_id": 42, "source": 18, "task_path": 58, "domain": 26, "subdomain": 26,
         "complexity": 24, "tags": 46, "evidence_files": 56, "evidence_notes": 62,
-        "reason": 62, "confidence": 11, "review_status": 15,
+        "direct_fields": 30, "reason": 62, "confidence": 11, "review_status": 15,
     }
     for col, h in enumerate(HEADERS, 1):
         ws.column_dimensions[get_column_letter(col)].width = widths[h]
-    wrap_cols = {6, 8, 9, 10}
+    wrap_cols = {6, 8, 9, 10, 11}
     for row in ws.iter_rows(min_row=2):
         for cell in row:
             if cell.column in wrap_cols:
