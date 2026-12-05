@@ -97,14 +97,14 @@ JSONL 每行一个 JSON 对象，键顺序固定：
 判定单元（一次工具调用）：
 
 1. **外部服务工具调用**：TAC 的 RocketChat/GitLab/Plane/OwnCloud 等 MCP 工具；Azure 的 `azure_*` 工具。每调用一次计 1 次。
-2. **本地 shell**：本地环境是 Agent 的工具。当任务的关键产出需经本地命令完成时，按"完成一个明确子任务的一次逻辑命令"计 1 次；**全本地任务**按任务文本的并列子步骤作为最简下界计数（例如 `ds-sql-exercise` 3 道题 → 最简 ≥3 次 shell 调用），**不得**因"可塞进一条长命令"而把多个子任务压成 1 次。
-3. **不合并**：查找/定位对象（find）是独立调用；跨工具的"读取→发送/写出"是多次调用。
+2. **本地 shell**：粒度 = 一次 Agent 发起的 shell 命令执行（一次 `bash`/脚本调用计 1 次）；一条命令/脚本内执行的多个内部操作（多条 SQL、多次文件写、安装的下载解压、同步的 fetch→cherry-pick→push、多步管线）**不计为多次调用**。最简可行路径 = 完成任务所需的最少 shell 命令数（下界）；是否拆分为多次是 Agent 的选择，任务文本未规定时按最少命令数（下界）计。
+3. **shell 与外部服务的边界**：外部服务（RocketChat/Plane/OwnCloud/Azure、GitLab 的 issue/wiki/项目等元数据）的操作**必须经对应 MCP/API 工具**，每次调用计 1 次，**不可**并入 shell 脚本，也**不得**经 shell `curl` 绕过（与 gt_tools 的 MCP 口径一致）。本地 shell 可执行本地命令，以及 `git` 对远程仓库的传输（`clone/fetch/pull/push`；GitLab/GitHub 在此仅作为 git remote，不视为需要 MCP 工具的服务）。**MCP/API 调用之间不合并**（find→act 是两次 MCP 调用；跨工具的读取→发送/写出是多次调用）。
 
 依赖：调用 B 依赖调用 A ⇔ B 的输入或前置条件由 A 的产出决定（如"spotlight 得到 user id 才能发消息""先列资源才能逐个打标签""下载内容才是上传/写文件的输入"）。
 
 判定顺序（自上而下，命中即停）：
 
-1. **unknown 检查**：连最简可行路径的调用数与依赖都无法可靠确定（如单句安装指令、机制不可知的搬运）→ `unknown`。
+1. **unknown 检查**：连最简可行路径（需要哪些工具/服务、是否依赖）都无法可靠确定 → `unknown`（当前数据集 unknown=0；多步安装/多步搬运不构成 unknown，因其可并入一条 shell 脚本）。
 2. 最简路径 1 次调用 → `single_call`。
 3. 最简路径 ≥2 次调用且两两独立 → `independent_multi_call`。
 4. 最简路径 ≥2 次调用且存在依赖 → `sequential_dependent`。
@@ -112,8 +112,9 @@ JSONL 每行一个 JSON 对象，键顺序固定：
 明确说明：
 
 - 每条记录必须在 `evidence.notes` 写清"最简可行调用路径（下界）"，如 `spotlight → im_create → sendMessage；另写 ans.txt（本地 1 次）`，并标注这是下界推断。
+- **工具粒度统一**：一次工具调用 = 一次对外部服务工具（MCP/API）的调用，或一次 Agent 发起的 shell 命令执行；**不按 shell 内部操作（如逐条 SQL 查询）计数**。复杂度分布是"最简可行调用路径（下界、推断）"的分布，不是对 Agent 实际调用轨迹的测量。
 - 工具集（gt_tools）只表明"可能需要哪些工具"，不作为调用次数的直接证据；依赖关系由任务语义判断。
-- 服务跨度只进 `cross_service` 标签；不要把"工具多"直接等同于"更难"（数量与批量性由 `batch_repetition` 等标签表达）。
+- **纯 shell 任务**（无必需 MCP 调用）只有在操作**预先已知、无需在两次调用之间观察工具输出**时，才按最简 1 次 shell 脚本 → `single_call`（如安装、给定查询、运行固定命令、应用给定修改、同步给定 PR）。**开放式编码任务**（需先读仓库/函数/测试输出、再据此决定如何改码，如实现算法、为函数写测试、迁移时先检索目标）存在"查看输出→决定下一步"的跨调用依赖 → `sequential_dependent`。有必需 MCP 调用且存在依赖的任务亦为 `sequential_dependent`。
 
 ## 6. 多维标签（tags）
 
@@ -141,7 +142,7 @@ JSONL 每行一个 JSON 对象，键顺序固定：
 
 ## 7. unknown 与"信息不足"的使用规则
 
-- `complexity=unknown` 用于：连最简可行调用路径都无法可靠确定的场合（如 `sde-install-go` 单句指令、`sde-sync-from-origin-repo` 搬运机制不可知）。**禁止**因为"不知道确切调用次数"而滥用 unknown——能确定最简下界与依赖就用第 5 节等级。
+- `complexity=unknown` 用于：连最简可行调用路径（需要哪些工具/服务、调用间是否依赖）都无法可靠确定的场合。注意：在「一次 shell 命令 = 一次调用」粒度下，任何可由单条脚本完成的本地任务其最简下界都是 1 次调用（`single_call`），"多步安装/多步搬运"不构成 unknown（这些步骤可并入一条脚本）。**禁止**因为"不知道确切调用次数"而滥用 unknown——能确定最简下界与依赖就用第 5 节等级。
 - `insufficient_info` 与 `review_status=needs_review` 成对出现。
 - 不要为了"有值"而猜测；`needs_review` 是合法终态。
 
@@ -150,8 +151,8 @@ JSONL 每行一个 JSON 对象，键顺序固定：
 1. **find→act 不合并**：`tac:admin-arrange-meeting-rooms` 最简路径 = `RocketChat spotllight → im_create → sendMessage`（依赖链）+ 本地写 ans.txt（1 次）；≥4 次调用且存在依赖 → `sequential_dependent` + `result_dependency`；只涉及 rocketchat 一个外部服务 → 不打 `cross_service`。计算由 LLM 完成、不是工具调用。
 2. **跨工具读取→发送不合并**：`tac:pm-distribute-information` = `gitlab 取 issue 链接 → rocketchat 取成员 → 逐个私信`，多次调用且依赖 → `sequential_dependent` + `cross_service`（gitlab+rocketchat）+ `batch_repetition`。**不得**标 `single_call`。
 3. **探索+写文件不合并**：`tac:sde-find-api` = `plane 接口探索 → 本地写 url_for_issues.txt`，依赖 → `sequential_dependent` + `tool_discovery`。
-4. **纯本地任务的最简下界**：`tac:ds-sql-exercise` 3 道题互不依赖，最简 ≥3 次 shell 调用 → `independent_multi_call`（无 `result_dependency`）。
-5. **单句指令/机制不可知**：`tac:sde-install-go`、`tac:sde-install-openjdk`、`tac:sde-sync-from-origin-repo` → `unknown` + `insufficient_info` + `needs_review`。
+4. **纯本地任务的粒度**：`tac:ds-sql-exercise` 3 道题可用一条 shell 脚本执行 3 条查询并写出 3 个文件 → 最简 1 次 shell 调用 → `single_call`（无 `result_dependency`）；是否拆为多次调用是 Agent 的选择，任务文本未规定，故 `review_status=inferred`（仅 domain/subdomain 直接可证）。若改按"shell 内查询次数"口径则另有解释——本数据集统一采用"一次 shell 命令 = 一次调用"。
+5. **单条命令可完成的本地任务**：`tac:sde-install-go` / `tac:sde-install-openjdk`（安装可由一条 apt/脚本命令完成）、`tac:sde-sync-from-origin-repo`（fetch/cherry-pick/push 可并入一条脚本）→ 最简 1 次 shell 调用 → `single_call`（无 `result_dependency`）；命令内部的下载/解压/配置/多步管线不另计调用。机制细节无材料佐证时用 `confidence=low` 表达，不用 `unknown`。
 6. **环境有埋伏（直接证据）**：`azure:delete_locked_resource` 的 `infra.tf` 第 84-87 行显式创建 `CanNotDelete` 锁 → 最简路径 = `查锁(azure_locks) → 解锁 → 删 vault(azure_resources)`，依赖 → `sequential_dependent` + `cross_service`（两工具族）+ `environment_state_dependency`。`direct_fields = ["environment_state_dependency"]`（仅锁存在这一项由 infra.tf 直接证实），`review_status = inferred`（调用链仍由语义推断）。
 7. **Azure 批量复制**：`azure:storagetable2storagetable` = `QueryEntities → 逐实体 InsertEntity`，依赖 → `sequential_dependent` + `batch_repetition`；仅 azure_table 一族 → 无 `cross_service`。
 

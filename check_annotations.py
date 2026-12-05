@@ -383,6 +383,8 @@ def make_stats(records, expected, missing, extra, no_gt, coverage_info):
 
     lines = []
     lines.append("# 标注数据统计（由 check_annotations.py 自动生成，请勿手改）\n")
+    lines.append("")
+    lines.append("> 复杂度口径：一次工具调用 = 一次对外部服务工具（MCP/API）的调用，或一次 Agent 发起的 shell 命令执行；分布为最简可行调用路径（下界、推断），非对 Agent 实际调用轨迹的测量。")
     lines.append(f"- 总记录数: {len(records)}（TAC {by_source.get('the_agent_company', 0)} + Azure {by_source.get('azure', 0)}）")
     lines.append(f"- 未覆盖任务: {len(missing)} 个" + (f": {sorted(missing)}" if missing else ""))
     if extra:

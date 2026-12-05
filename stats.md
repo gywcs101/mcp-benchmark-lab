@@ -1,9 +1,11 @@
 # 标注数据统计（由 check_annotations.py 自动生成，请勿手改）
 
+
+> 复杂度口径：一次工具调用 = 一次对外部服务工具（MCP/API）的调用，或一次 Agent 发起的 shell 命令执行；分布为最简可行调用路径（下界、推断），非对 Agent 实际调用轨迹的测量。
 - 总记录数: 192（TAC 175 + Azure 17）
 - 未覆盖任务: 0 个
-- complexity=unknown: 3 个: ['tac:sde-install-go', 'tac:sde-install-openjdk', 'tac:sde-sync-from-origin-repo']
-- review_status=needs_review: 3 个: ['tac:sde-install-go', 'tac:sde-install-openjdk', 'tac:sde-sync-from-origin-repo']
+- complexity=unknown: 0 个
+- review_status=needs_review: 0 个
 - 无 gt 工具参考: 0 个
 
 ## 领域分布
@@ -18,43 +20,30 @@
 - research_ml: 5
 
 ## 复杂度分布
-- sequential_dependent: 188
-- unknown: 3
-- independent_multi_call: 1
+- sequential_dependent: 180
+- single_call: 12
 
 ## 复核状态分布
-- inferred: 188
-- needs_review: 3
-- direct_verified: 1
+- inferred: 192
 
 ## 置信度分布
 - high: 143
-- medium: 49
+- medium: 48
+- low: 1
 
 ## 标签分布
 - state_modification: 190
-- result_dependency: 188
-- information_retrieval: 183
+- information_retrieval: 182
+- result_dependency: 180
 - environment_state_dependency: 104
 - batch_repetition: 75
 - cross_service: 74
 - human_interaction: 73
 - content_generation: 71
 - computation: 42
-- insufficient_info: 3
 - tool_discovery: 1
 
 ## 容易混淆的案例（供人工复核重点看）
-
-### complexity=unknown
-- tac:sde-install-go
-- tac:sde-install-openjdk
-- tac:sde-sync-from-origin-repo
-
-### review_status=needs_review
-- tac:sde-install-go
-- tac:sde-install-openjdk
-- tac:sde-sync-from-origin-repo
 
 ### 岗位前缀与领域不一致（前缀是岗位不是领域，此处按内容归类）
 - tac:admin-ask-for-upgrade-reimbursement (admin → finance_accounting/reimbursement_invoice)
