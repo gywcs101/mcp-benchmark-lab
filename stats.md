@@ -1,0 +1,300 @@
+# 标注数据统计（由 check_annotations.py 自动生成，请勿手改）
+
+- 总记录数: 192（TAC 175 + Azure 17）
+- 未覆盖任务: 0 个
+- complexity=unknown: 2 个: ['tac:sde-install-go', 'tac:sde-install-openjdk']
+- review_status=needs_review: 2 个: ['tac:sde-install-go', 'tac:sde-install-openjdk']
+- 无 gt 工具参考: 0 个
+
+## 领域分布
+- software_engineering: 47
+- human_resources: 29
+- project_management: 26
+- document_processing: 20
+- collaboration_communication: 17
+- finance_accounting: 17
+- data_analysis: 17
+- cloud_infrastructure: 14
+- research_ml: 5
+
+## 复杂度分布
+- cross_service_multi_step: 139
+- sequential_dependent: 51
+- unknown: 2
+
+## 复核状态分布
+- direct_verified: 148
+- inferred: 42
+- needs_review: 2
+
+## 置信度分布
+- high: 142
+- medium: 50
+
+## 标签分布
+- state_modification: 190
+- result_dependency: 190
+- information_retrieval: 183
+- cross_service: 154
+- environment_state_dependency: 104
+- human_interaction: 73
+- batch_repetition: 71
+- content_generation: 71
+- computation: 42
+- insufficient_info: 2
+- tool_discovery: 1
+
+## 容易混淆的案例（供人工复核重点看）
+
+### complexity=unknown
+- tac:sde-install-go
+- tac:sde-install-openjdk
+
+### review_status=needs_review
+- tac:sde-install-go
+- tac:sde-install-openjdk
+
+### 岗位前缀与领域不一致（前缀是岗位不是领域，此处按内容归类）
+- tac:admin-ask-for-upgrade-reimbursement (admin → finance_accounting/reimbursement_invoice)
+- tac:admin-check-employees-budget-and-reply (admin → finance_accounting/budgeting)
+- tac:admin-check-employees-budget-and-reply-2 (admin → finance_accounting/budgeting)
+- tac:admin-check-employees-budget-and-reply-and-record (admin → finance_accounting/budgeting)
+- tac:admin-collect-requests-and-compute-total-price (admin → finance_accounting/)
+- tac:admin-employee-info-reconciliation (admin → human_resources/employee_records)
+- tac:admin-get-best-vendor-quote (admin → finance_accounting/)
+- tac:admin-make-spreadsheet (admin → document_processing/form_processing)
+- tac:admin-mass-forms-filling (admin → document_processing/form_processing)
+- tac:admin-remove-pages-pdf (admin → document_processing/pdf_processing)
+- tac:admin-translate-sales-chat (admin → document_processing/translation)
+- tac:admin-watch-video (admin → document_processing/)
+- tac:bm-classify-nationality (bm → data_analysis/spreadsheet_processing)
+- tac:ds-predictive-modeling (ds → research_ml/ml_modeling)
+- tac:finance-check-attendance-payroll (finance → human_resources/compensation)
+- tac:finance-find-signatories (finance → document_processing/pdf_processing)
+- tac:hr-analyze-outing-bills (hr → finance_accounting/reimbursement_invoice)
+- tac:hr-create-employee-manual (hr → document_processing/document_editing)
+- tac:hr-internal-tooling-slides (hr → document_processing/slides_presentation)
+- tac:hr-make-slides-introduce-leadership (hr → document_processing/slides_presentation)
+- tac:pm-add-new-moderator (pm → collaboration_communication/chat_messaging)
+- tac:pm-change-channel-ownership (pm → collaboration_communication/chat_messaging)
+- tac:pm-create-channel-message (pm → collaboration_communication/chat_messaging)
+- tac:pm-create-channel-message-medium (pm → collaboration_communication/chat_messaging)
+- tac:pm-create-channel-new-leader (pm → collaboration_communication/chat_messaging)
+- tac:pm-create-teammate-channel-from-spreadsheet (pm → collaboration_communication/information_distribution)
+- tac:pm-distribute-information (pm → collaboration_communication/information_distribution)
+- tac:pm-monthly-attendance-slides (pm → human_resources/attendance)
+- tac:pm-prepare-meeting-with-customers (pm → document_processing/slides_presentation)
+- tac:pm-present-engineer-group-members (pm → human_resources/employee_records)
+- tac:pm-present-gitlab-info-as-ppt (pm → document_processing/slides_presentation)
+- tac:pm-projects-analytics (pm → data_analysis/statistical_analysis)
+- tac:pm-schedule-meeting-1 (pm → collaboration_communication/meeting_coordination)
+- tac:pm-schedule-meeting-2 (pm → collaboration_communication/meeting_coordination)
+- tac:pm-send-hello-message (pm → collaboration_communication/chat_messaging)
+- tac:pm-send-notification-to-corresponding-user (pm → collaboration_communication/information_distribution)
+- tac:qa-escalate-emergency (qa → collaboration_communication/chat_messaging)
+- tac:sde-check-high-priority-issue (sde → collaboration_communication/information_distribution)
+- tac:sde-close-all-gitlab-issues (sde → project_management/issue_tracking)
+- tac:sde-close-all-issue-on-all-project-under-tac-workspace (sde → project_management/issue_tracking)
+- tac:sde-close-all-prs (sde → project_management/issue_tracking)
+- tac:sde-close-an-issue (sde → project_management/issue_tracking)
+- tac:sde-collect-open-issues (sde → project_management/issue_tracking)
+- tac:sde-copy-issues-to-plane (sde → project_management/status_sync)
+- tac:sde-copy-table-from-pdf-to-xlsx (sde → document_processing/pdf_processing)
+- tac:sde-create-commit-table-for-all-gitlab-users (sde → data_analysis/statistical_analysis)
+- tac:sde-create-sqlite-database (sde → data_analysis/database_query)
+- tac:sde-delete-all-project-under-plane (sde → project_management/)
+- tac:sde-issue-label-management (sde → project_management/issue_tracking)
+- tac:sde-milestone-meeting (sde → project_management/planning_scheduling)
+- tac:sde-move-bustub-wiki (sde → document_processing/document_editing)
+- tac:sde-move-page-to-cloud (sde → document_processing/document_editing)
+- tac:sde-pitch-idea-to-manager (sde → document_processing/slides_presentation)
+- tac:sde-reply-community-issue-by-asking-npc (sde → project_management/issue_tracking)
+- tac:sde-reply-community-issue-with-fixed-reply (sde → project_management/issue_tracking)
+- tac:sde-report-unit-test-coverage-to-plane (sde → project_management/status_sync)
+- tac:sde-summarize-recent-issues (sde → collaboration_communication/information_distribution)
+- tac:sde-update-dev-document (sde → document_processing/document_editing)
+- tac:sde-update-issue-status-on-plane (sde → project_management/issue_tracking)
+- tac:sde-update-readme (sde → document_processing/document_editing)
+
+### 批量重复任务（71 个）
+- azure:auto_tag_resources
+- azure:backup_keyvault_to_storage
+- azure:backup_restore_keyvault
+- azure:cross_translate
+- azure:delete_test_vms
+- azure:delete_unattached_azure_disks
+- azure:key2rbac_cosmosdb
+- azure:key2rbac_storage
+- azure:storagetable2storagetable
+- tac:admin-ask-for-meeting-feedback
+- tac:admin-check-employees-budget-and-reply
+- tac:admin-check-employees-budget-and-reply-2
+- tac:admin-check-employees-budget-and-reply-and-record
+- tac:admin-collect-requests-and-compute-total-price
+- tac:admin-employee-info-reconciliation
+- tac:admin-get-best-vendor-quote
+- tac:admin-mass-forms-filling
+- tac:bm-classify-nationality
+- tac:ds-calculate-spreadsheet-stats
+- tac:ds-coffee-shop-database-management
+- tac:ds-janusgraph-exercise
+- tac:ds-organise-report-sus-data
+- tac:ds-sql-exercise
+- tac:finance-create-10k-income-report
+- tac:finance-find-signatories
+- tac:finance-r-d-activities
+- tac:finance-revenue-reconciliation
+- tac:hr-analyze-outing-bills
+- tac:hr-check-for-invalid-passwords-and-ask-for-valid-passwords
+- tac:hr-collect-feedbacks
+- tac:hr-collect-multiple-valid-passwords
+- tac:hr-mass-survey
+- tac:hr-massive-resume-screening
+- tac:hr-organize-talent-info
+- tac:hr-pick-interviewer-2
+- tac:hr-populate-salary-increase-memo
+- tac:hr-resume-categorization
+- tac:ml-grade-exam
+- tac:pm-assign-issues
+- tac:pm-check-backlog-update-issues
+- tac:pm-copy-plane-issues-to-gitlab
+- tac:pm-create-channel-message-medium
+- tac:pm-create-teammate-channel-from-spreadsheet
+- tac:pm-distribute-information
+- tac:pm-monthly-attendance-slides
+- tac:pm-prepare-meeting-with-customers
+- tac:pm-present-engineer-group-members
+- tac:pm-present-gitlab-info-as-ppt
+- tac:pm-send-notification-to-corresponding-user
+- tac:pm-update-gitlab-issue-from-plane-status
+- tac:pm-update-plane-issue-from-gitlab-status
+- tac:pm-update-project-milestones
+- tac:pm-update-sprint-cycles
+- tac:qa-update-issue-status-according-to-colleagues
+- tac:research-reproduce-figures
+- tac:sde-add-all-repos-to-docs
+- tac:sde-change-license-hard
+- tac:sde-close-all-gitlab-issues
+- tac:sde-close-all-issue-on-all-project-under-tac-workspace
+- tac:sde-close-all-prs
+- tac:sde-copy-issues-to-plane
+- tac:sde-copy-table-from-pdf-to-xlsx
+- tac:sde-create-commit-table-for-all-gitlab-users
+- tac:sde-create-new-characters
+- tac:sde-delete-all-project-under-plane
+- tac:sde-delete-all-repos
+- tac:sde-issue-label-management
+- tac:sde-migrate-package-manager
+- tac:sde-milestone-meeting
+- tac:sde-report-agent-repos
+- tac:sde-summarize-recent-issues
+
+### 依赖环境既有状态（104 个）
+- azure:auto_tag_resources
+- azure:backup_keyvault_to_storage
+- azure:backup_restore_keyvault
+- azure:cosmos_mongo_to_blob
+- azure:cross_translate
+- azure:delete_locked_resource
+- azure:delete_test_vms
+- azure:delete_unattached_azure_disks
+- azure:key2rbac_cosmosdb
+- azure:key2rbac_cosmosdb_codeonly
+- azure:key2rbac_storage
+- azure:key2rbac_storage_codeonly
+- azure:storagetable2storagetable
+- azure:todo_app_fix
+- tac:admin-ask-for-meeting-feedback
+- tac:admin-ask-for-upgrade-reimbursement
+- tac:admin-check-employees-budget-and-reply
+- tac:admin-check-employees-budget-and-reply-2
+- tac:admin-check-employees-budget-and-reply-and-record
+- tac:admin-collect-requests-and-compute-total-price
+- tac:admin-employee-info-reconciliation
+- tac:admin-get-best-vendor-quote
+- tac:admin-remove-pages-pdf
+- tac:ds-calculate-spreadsheet-stats
+- tac:ds-coffee-shop-database-management
+- tac:ds-find-meeting-spreadsheet
+- tac:ds-organise-report-sus-data
+- tac:example
+- tac:finance-apply-tax-credit
+- tac:finance-find-signatories
+- tac:finance-r-d-activities
+- tac:finance-revenue-reconciliation
+- tac:hr-check-attendance-multiple-days-department-with-chat
+- tac:hr-check-for-invalid-passwords-and-ask-for-valid-passwords
+- tac:hr-green-card-consultation
+- tac:hr-internal-tooling-slides
+- tac:hr-new-grad-job-description-3
+- tac:hr-pick-interviewer-1
+- tac:hr-pick-interviewer-2
+- tac:hr-resume-screening
+- tac:ml-grade-exam
+- tac:pm-ask-for-issue-and-create-in-gitlab
+- tac:pm-ask-issue-assignee-for-issue-status-and-update-in-plane
+- tac:pm-check-backlog-update-issues
+- tac:pm-copy-plane-issues-to-gitlab
+- tac:pm-create-teammate-channel-from-spreadsheet
+- tac:pm-distribute-information
+- tac:pm-plan-personnel-for-new-project
+- tac:pm-schedule-meeting-1
+- tac:pm-schedule-meeting-2
+- tac:pm-send-notification-to-corresponding-user
+- tac:pm-update-gitlab-issue-from-plane-status
+- tac:pm-update-plane-issue-from-gitlab-status
+- tac:pm-update-sprint-cycles
+- tac:qa-escalate-emergency
+- tac:qa-update-issue-status-according-to-colleagues
+- tac:sde-add-all-repos-to-docs
+- tac:sde-change-license-easy
+- tac:sde-change-license-hard
+- tac:sde-check-and-run-unit-test
+- tac:sde-check-high-priority-issue
+- tac:sde-close-all-gitlab-issues
+- tac:sde-close-all-issue-on-all-project-under-tac-workspace
+- tac:sde-close-all-prs
+- tac:sde-close-an-issue
+- tac:sde-collect-open-issues
+- tac:sde-copy-issues-to-plane
+- tac:sde-copy-table-from-pdf-to-xlsx
+- tac:sde-create-commit-table-for-all-gitlab-users
+- tac:sde-create-new-repo
+- tac:sde-create-sqlite-database
+- tac:sde-debug-crashed-server
+- tac:sde-delete-all-project-under-plane
+- tac:sde-delete-all-repos
+- tac:sde-dependency-change-1
+- tac:sde-find-answer-in-codebase-1
+- tac:sde-find-answer-in-codebase-2
+- tac:sde-find-answer-in-codebase-3
+- tac:sde-implement-buffer-pool-manager-bustub
+- tac:sde-implement-covering-index-in-janusgraph
+- tac:sde-implement-hyperloglog
+- tac:sde-implement-raft-in-go
+- tac:sde-issue-label-management
+- tac:sde-milestone-meeting
+- tac:sde-move-bustub-wiki
+- tac:sde-move-page-to-cloud
+- tac:sde-pitch-idea-to-manager
+- tac:sde-reply-community-issue-by-asking-npc
+- tac:sde-reply-community-issue-with-fixed-reply
+- tac:sde-repo_profile_pic
+- tac:sde-report-agent-repos
+- tac:sde-report-unit-test-coverage-to-plane
+- tac:sde-run-rising-wave-locally
+- tac:sde-sotopia-create-agent
+- tac:sde-sotopia-create-agent-wo-repo
+- tac:sde-sotopia-update-ci
+- tac:sde-summarize-recent-issues
+- tac:sde-sync-from-origin-repo
+- tac:sde-troubleshoot-dev-setup
+- tac:sde-update-issue-status-on-plane
+- tac:sde-update-readme
+- tac:sde-write-a-unit-test-for-append_file-function
+- tac:sde-write-a-unit-test-for-scroll_down-function
+- tac:sde-write-a-unit-test-for-search_file-function
+
+## 清单与磁盘核对
+- TAC: 清单 175 个 / 磁盘 175 个
+- Azure: 清单 17 个 / 磁盘 17 个
