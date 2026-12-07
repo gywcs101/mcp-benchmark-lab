@@ -1,0 +1,40 @@
+# ---- 原始数据：不入库，只保留各层 README ----
+data/raw/*
+!data/raw/README.md
+data/raw/*/*
+!data/raw/*/README.md
+data/raw/*/*/*
+!data/raw/*/*/README.md
+
+# ---- 模型权重：只保留 README 与下载脚本 ----
+models/*
+!models/README.md
+!models/*.md
+!models/*.sh
+!models/*.py
+
+# ---- Python ----
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+
+# ---- 环境与密钥 ----
+.env
+.env.*
+.dev.vars
+*.key
+*.pem
+
+# ---- 运行产物 ----
+*.log
+runs/
+outputs/
+*.tmp
+.DS_Store
+Thumbs.db
+
+# 无上游源码时生成的局部统计
+stats.partial.md
