@@ -5,8 +5,8 @@
 用法:
     python generate_xlsx.py [jsonl路径] [xlsx输出路径]
 
-默认输入: <repo>/task_annotation_dataset/task_annotations.jsonl
-默认输出: <repo>/task_annotation_dataset/task_annotations.xlsx
+默认输入: <repo>/data/interim/task_annotation/task_annotations.jsonl
+默认输出: <repo>/data/interim/task_annotation/task_annotations.xlsx
 
 依赖: openpyxl（未安装时会给出安装提示并退出码 2）。
 本脚本只读取 JSONL，不维护任何独立的标注内容。
@@ -16,8 +16,9 @@ import json
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
-DS_DIR = ROOT / "task_annotation_dataset"
+# 本仓库根目录：scripts/annotation/generate_xlsx.py → parents[2]
+ROOT = Path(__file__).resolve().parents[2]
+DS_DIR = ROOT / "data" / "interim" / "task_annotation"
 JSONL_PATH = DS_DIR / "task_annotations.jsonl"
 XLSX_PATH = DS_DIR / "task_annotations.xlsx"
 

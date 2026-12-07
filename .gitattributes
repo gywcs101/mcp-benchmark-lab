@@ -1,0 +1,18 @@
+# 统一换行，避免 Windows / macOS 协作时整文件 diff
+* text=auto eol=lf
+
+*.md    text eol=lf
+*.py    text eol=lf
+*.jsonl text eol=lf
+*.json  text eol=lf
+*.txt   text eol=lf
+*.yaml  text eol=lf
+*.yml   text eol=lf
+.gitignore text eol=lf
+
+# 二进制，不做换行转换
+*.xlsx binary
+*.pdf  binary
+*.pptx binary
+*.docx binary
+*.png  binary

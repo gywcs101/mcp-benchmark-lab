@@ -8,34 +8,46 @@
 
 校验内容:
   1. JSONL 每行可解析、字段齐全、键顺序固定、task_id 全局唯一、格式与 source/task_path 一致
-  2. 任务覆盖完整：与 data/tac_task_list.md、azure_tasks/azure_task_list.txt 以及磁盘文件三方核对
+  2. 任务覆盖完整：与上游 benchmark 的 data/tac_task_list.md、azure_tasks/azure_task_list.txt 及磁盘文件三方核对
   3. domain/subdomain/complexity/tags/confidence/review_status 都在预定义集合内
   4. 标注不变式（指南第 6 节）：复杂度等级与 tags 的一致性、needs_review 与 insufficient_info 成对
-  5. task_path 文件存在；evidence.files 首位是任务文件本身
-  6. gt 工具覆盖：TAC 任务是否在 data/task_fn_matching_v1_manual.json 中有条目；Azure 任务是否有 gt_tools.json
+  5. task_path 文件存在（需 MCP_BENCH_SRC 指向上游仓库，未设置时跳过）；evidence.files 首位是任务文件本身
+  6. gt 工具覆盖：TAC 任务是否在 task_fn_matching_v1_manual.json 中有条目；Azure 任务是否有 gt_tools.json
   7. task_annotations.xlsx 与 JSONL 行数/任务集合一致
-  8. 输出统计：各类别数量、unknown 数量、未覆盖任务、易混淆案例 → task_annotation_dataset/stats.md
+  8. 输出统计：各类别数量、unknown 数量、未覆盖任务、易混淆案例 → data/interim/task_annotation/stats.md
+
+路径约定（相对本仓库根目录）:
+  数据集  data/interim/task_annotation/
+  上游源  data/raw/the-mcp-company/（或用环境变量 MCP_BENCH_SRC 指定任意位置）
 
 退出码: 0 = 全部通过; 1 = 存在错误(ERROR); 警告(WARN)不导致失败。
 """
 
 import json
+import os
 import re
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
-DS_DIR = ROOT / "task_annotation_dataset"
+# 本仓库根目录：scripts/annotation/check_annotations.py → parents[2]
+REPO_ROOT = Path(__file__).resolve().parents[2]
+DATA_DIR = REPO_ROOT / "data"
+
+# 标注数据集（本仓库内，入库）
+DS_DIR = DATA_DIR / "interim" / "task_annotation"
 JSONL_PATH = DS_DIR / "task_annotations.jsonl"
 XLSX_PATH = DS_DIR / "task_annotations.xlsx"
 FRAG_DIR = DS_DIR / "fragments"
 STATS_PATH = DS_DIR / "stats.md"
 
-TAC_TASK_DIR = ROOT / "data" / "the_agent_company_tasks_fn_with_group"
-TAC_LIST = ROOT / "data" / "tac_task_list.md"
-TAC_GT_TOOLS = ROOT / "data" / "task_fn_matching_v1_manual.json"
-AZURE_TASKS_DIR = ROOT / "azure_tasks" / "tasks"
-AZURE_LIST = ROOT / "azure_tasks" / "azure_task_list.txt"
+# 上游 benchmark 源码（不入库）：默认 data/raw/the-mcp-company/，可用环境变量覆盖
+BENCH_SRC = Path(os.environ.get("MCP_BENCH_SRC") or (DATA_DIR / "raw" / "the-mcp-company")).resolve()
+BENCH_READY = BENCH_SRC.exists()
+TAC_TASK_DIR = BENCH_SRC / "data" / "the_agent_company_tasks_fn_with_group"
+TAC_LIST = BENCH_SRC / "data" / "tac_task_list.md"
+TAC_GT_TOOLS = BENCH_SRC / "data" / "task_fn_matching_v1_manual.json"
+AZURE_TASKS_DIR = BENCH_SRC / "azure_tasks" / "tasks"
+AZURE_LIST = BENCH_SRC / "azure_tasks" / "azure_task_list.txt"
 
 # ---- 与 annotation_guidelines.md 一致的词汇表 ----
 FIELDS = ["task_id", "source", "task_path", "domain", "subdomain", "complexity",
@@ -230,7 +242,7 @@ def check_records(records):
             )
             if rec["task_path"] != want_path:
                 err(f"{label}: task_path 应为 {want_path}，实际 {rec['task_path']}")
-            if not (ROOT / rec["task_path"]).exists():
+            if BENCH_READY and not (BENCH_SRC / rec["task_path"]).exists():
                 err(f"{label}: task_path 文件不存在: {rec['task_path']}")
 
         # 词汇表
@@ -269,7 +281,7 @@ def check_records(records):
             if not files or files[0] != rec["task_path"]:
                 err(f"{label}: evidence.files 首位必须是任务文件本身")
             for fp in files:
-                if not (ROOT / fp).exists():
+                if BENCH_READY and not (BENCH_SRC / fp).exists():
                     warn(f"{label}: evidence 引用的文件不存在: {fp}")
         if not rec.get("reason"):
             warn(f"{label}: reason 为空")
@@ -433,8 +445,13 @@ def make_stats(records, expected, missing, extra, no_gt, coverage_info):
     for i in coverage_info:
         lines.append(f"- {i}")
 
-    STATS_PATH.write_text("\n".join(lines), encoding="utf-8")
-    print(f"[stats] 已写入 {STATS_PATH}")
+    # 未找到上游源码时不覆盖权威 stats.md（其「清单与磁盘核对」节无法重算），另写 partial
+    stats_path = STATS_PATH if BENCH_READY else DS_DIR / "stats.partial.md"
+    stats_path.write_text("\n".join(lines), encoding="utf-8")
+    if BENCH_READY:
+        print(f"[stats] 已写入 {stats_path}")
+    else:
+        print(f"[stats] 未做覆盖核对，统计写入 {stats_path}（{STATS_PATH.name} 保持不变）")
     return lines
 
 
@@ -455,10 +472,20 @@ def main():
         err("JSONL 为空")
         return 1
 
+    if BENCH_READY:
+        print(f"[info] 上游 benchmark 源码: {BENCH_SRC}")
+    else:
+        print(f"[WARN] 未找到上游 benchmark 源码: {BENCH_SRC}")
+        print("       仅校验数据集自身，跳过任务清单/磁盘/gt 工具核对。")
+        print("       如需完整校验，把源码 clone 到该目录，或设置 MCP_BENCH_SRC。")
+
     seen = check_records(records)
-    expected, coverage_info = expected_tasks()
-    missing, extra = check_coverage(records, expected)
-    no_gt = check_gt_tools(records)
+    if BENCH_READY:
+        expected, coverage_info = expected_tasks()
+        missing, extra = check_coverage(records, expected)
+        no_gt = check_gt_tools(records)
+    else:
+        expected, coverage_info, missing, extra, no_gt = set(), ["（跳过）未找到上游 benchmark 源码"], [], [], []
     check_xlsx(records)
     make_stats(records, expected, missing, extra, no_gt, coverage_info)
 
