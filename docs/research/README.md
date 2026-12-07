@@ -26,8 +26,9 @@
 | [m02a-progress.txt](meetings/m02a-progress.txt) | 第 2 次（上） | 各人首轮调研汇报：MCP Zero / 多 server 基准 / LiveMCPBench / 应用场景 |
 | [m02b-progress.txt](meetings/m02b-progress.txt) | 第 2 次（下） | 任务选型收敛到 MCP Company 与 LiveMCPBench；澄清"多轮"含义 |
 | [m03-direction-pivot.txt](meetings/m03-direction-pivot.txt) | 第 3 次 | **方向纠偏**：个人 Agent 平台 → 开放/托管平台（华为云 AgentArts），聚焦企业场景 |
+| [m04-progress.txt](meetings/m04-progress.txt) | 第 4 次 | 各线进度：试跑 105→4、192 条分类、网关链路、5 道样板题、账号与依赖盘点 |
 
-> 第 4 次记录文件为空（0 字节），内容见 `baseline/2026-11-27-progress.pdf` 的「三、会议记录」。
+> 11.27 进度会（进度汇报 + 分工 + 第一学期目标）见 `baseline/2026-11-27-progress.pdf` 的「三、会议记录」。
 
 ## baseline/ — 权威基线
 
