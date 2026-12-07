@@ -13,8 +13,10 @@
   4. 标注不变式（指南第 6 节）：复杂度等级与 tags 的一致性、needs_review 与 insufficient_info 成对
   5. task_path 文件存在；evidence.files 首位是任务文件本身
   6. gt 工具覆盖：TAC 任务是否在 data/task_fn_matching_v1_manual.json 中有条目；Azure 任务是否有 gt_tools.json
-  7. task_annotations.xlsx 与 JSONL 行数/任务集合一致
-  8. 输出统计：各类别数量、unknown 数量、未覆盖任务、易混淆案例 → task_annotation_dataset/stats.md
+  7. task_annotations.xlsx 与 JSONL 行数/任务集合一致；v4 难度列存在且取值一致
+  8. v4 预估任务难度：取值合法、四因素为 0/1/2（uncertain 可为 null）、等级与四因素映射一致、
+     uncertain 至少一个因素为 null、difficulty_reason 非空、difficulty_confidence 合法
+  9. 输出统计：各类别数量、unknown 数量、未覆盖任务、易混淆案例、难度分布与交叉分布 → task_annotation_dataset/stats.md
 
 退出码: 0 = 全部通过; 1 = 存在错误(ERROR); 警告(WARN)不导致失败。
 """
@@ -39,7 +41,8 @@ AZURE_LIST = ROOT / "azure_tasks" / "azure_task_list.txt"
 
 # ---- 与 annotation_guidelines.md 一致的词汇表 ----
 FIELDS = ["task_id", "source", "task_path", "domain", "subdomain", "complexity",
-          "tags", "evidence", "direct_fields", "reason", "confidence", "review_status"]
+          "tags", "evidence", "direct_fields", "reason", "confidence", "review_status",
+          "estimated_difficulty", "difficulty_factors", "difficulty_reason", "difficulty_confidence"]
 SOURCES = ["the_agent_company", "azure"]
 DOMAINS = [
     "collaboration_communication", "project_management", "software_engineering",
@@ -66,7 +69,82 @@ TAGS = [
 CONFIDENCES = ["high", "medium", "low"]
 REVIEW_STATUSES = ["direct_verified", "inferred", "needs_review"]
 
+# ---- v4：预估任务难度（annotation_guidelines.md 第 8 节） ----
+DIFFICULTIES = ["easy", "medium", "hard", "uncertain"]
+DIFFICULTY_FACTORS = ["planning_adaptation", "tool_parameter_burden",
+                      "reasoning_implementation", "verification_burden"]
+DIFFICULTY_REASON_MAX = 300
+
 errors, warns = [], []
+
+
+def expected_difficulty(factors):
+    """按指南 8.4 的映射规则由四因素推出等级；factors 为 {因素: 0/1/2}。"""
+    total = sum(factors[k] for k in DIFFICULTY_FACTORS)
+    if factors["reasoning_implementation"] == 2:
+        return "hard"
+    if total >= 6:
+        return "hard"
+    if factors["planning_adaptation"] == 2 and (
+            factors["tool_parameter_burden"] >= 1 or factors["verification_burden"] >= 1):
+        return "hard"
+    if 3 <= total <= 5:
+        return "medium"
+    return "easy"
+
+
+def difficulty_total(factors):
+    """四因素总分；含 null 时返回 None。"""
+    if not isinstance(factors, dict):
+        return None
+    vals = [factors.get(k) for k in DIFFICULTY_FACTORS]
+    if all(isinstance(v, int) and not isinstance(v, bool) for v in vals):
+        return sum(vals)
+    return None
+
+
+def check_difficulty(label, rec):
+    """校验 v4 难度字段；返回总分（uncertain/缺字段时为 None）。"""
+    level = rec.get("estimated_difficulty")
+    if level not in DIFFICULTIES:
+        err(f"{label}: estimated_difficulty 非法: {level!r}")
+    factors = rec.get("difficulty_factors")
+    if not isinstance(factors, dict):
+        err(f"{label}: difficulty_factors 必须是对象")
+        factors = {}
+    else:
+        missing = [k for k in DIFFICULTY_FACTORS if k not in factors]
+        extra = [k for k in factors if k not in DIFFICULTY_FACTORS]
+        if missing:
+            err(f"{label}: difficulty_factors 缺因素 {missing}")
+        if extra:
+            err(f"{label}: difficulty_factors 含多余因素 {extra}")
+    has_null = False
+    for k in DIFFICULTY_FACTORS:
+        v = factors.get(k)
+        if v is None:
+            has_null = True
+            if level != "uncertain":
+                err(f"{label}: {k}=null 只允许用于 estimated_difficulty=uncertain")
+        elif not isinstance(v, int) or isinstance(v, bool) or v not in (0, 1, 2):
+            err(f"{label}: {k} 必须是 0/1/2 或 null，实际 {v!r}")
+    reason = rec.get("difficulty_reason")
+    if not isinstance(reason, str) or not reason.strip():
+        err(f"{label}: difficulty_reason 不能为空")
+    elif len(reason) > DIFFICULTY_REASON_MAX:
+        err(f"{label}: difficulty_reason 超过 {DIFFICULTY_REASON_MAX} 字（{len(reason)}）")
+    if rec.get("difficulty_confidence") not in CONFIDENCES:
+        err(f"{label}: difficulty_confidence 非法: {rec.get('difficulty_confidence')!r}")
+
+    total = difficulty_total(factors)
+    if level == "uncertain":
+        if not has_null:
+            err(f"{label}: estimated_difficulty=uncertain 必须至少有一个因素为 null")
+    elif level in ("easy", "medium", "hard") and total is not None:
+        exp = expected_difficulty(factors)
+        if exp != level:
+            err(f"{label}: 等级映射不一致（总分 {total} / 因素 {factors} → {exp}，实际 {level}）")
+    return total
 
 
 def err(msg):
@@ -286,6 +364,9 @@ def check_records(records):
             if rec["review_status"] == "direct_verified" and not df:
                 warn(f"{label}: review_status=direct_verified 但 direct_fields 为空")
 
+        # v4 难度字段（estimated_difficulty / difficulty_factors / difficulty_reason / difficulty_confidence）
+        check_difficulty(label, rec)
+
     return seen
 
 
@@ -311,8 +392,12 @@ def check_xlsx(records):
         return
     wb = load_workbook(XLSX_PATH, read_only=True)
     ws = wb["annotations"]
-    rows = list(ws.iter_rows(min_row=2, values_only=True))
-    data_rows = [r for r in rows if r[0]]
+    rows = list(ws.iter_rows(min_row=1, values_only=True))
+    if not rows:
+        err("XLSX 为空")
+        return
+    header = [str(h) if h is not None else "" for h in rows[0]]
+    data_rows = [r for r in rows[1:] if r and r[0]]
     jsonl_ids = {rec.get("task_id") for _, rec in records}
     xlsx_ids = {r[0] for r in data_rows}
     if len(data_rows) != len(records):
@@ -321,6 +406,30 @@ def check_xlsx(records):
         print(f"[OK] XLSX 行数与 JSONL 一致（{len(data_rows)} 行）")
     if xlsx_ids != jsonl_ids:
         err(f"XLSX 与 JSONL 的 task_id 集合不一致（仅 XLSX: {sorted(xlsx_ids - jsonl_ids)[:5]}；仅 JSONL: {sorted(jsonl_ids - xlsx_ids)[:5]}）")
+
+    # v4：审阅表必须展示新字段，且内容与 JSONL 一致
+    new_cols = ["estimated_difficulty", "difficulty_score", "difficulty_factors",
+                "difficulty_reason", "difficulty_confidence"]
+    missing_cols = [c for c in new_cols if c not in header]
+    if missing_cols:
+        err(f"XLSX 缺少难度列 {missing_cols}，请更新 generate_xlsx.py 并重新生成")
+        return
+    idx_level = header.index("estimated_difficulty")
+    idx_conf = header.index("difficulty_confidence")
+    by_id = {rec.get("task_id"): rec for _, rec in records}
+    mismatches = []
+    for row in data_rows:
+        rec = by_id.get(row[0])
+        if rec is None:
+            continue
+        if rec.get("estimated_difficulty") != row[idx_level]:
+            mismatches.append(f"{row[0]} 等级")
+        if rec.get("difficulty_confidence") != row[idx_conf]:
+            mismatches.append(f"{row[0]} 难度置信度")
+    if mismatches:
+        err(f"XLSX 难度列与 JSONL 不一致: {mismatches[:10]}")
+    else:
+        print("[OK] XLSX 难度列与 JSONL 一致")
 
 
 def check_gt_tools(records):
@@ -354,6 +463,53 @@ def make_stats(records, expected, missing, extra, no_gt, coverage_info):
     for _, rec in records:
         by_tag.update(rec.get("tags", []))
 
+    # ---- v4 难度统计 ----
+    by_diff = Counter(rec.get("estimated_difficulty") for _, rec in records)
+    by_diff_conf = Counter(rec.get("difficulty_confidence") for _, rec in records)
+    by_diff_source = defaultdict(Counter)
+    by_diff_domain = defaultdict(Counter)
+    by_diff_cpx = defaultdict(Counter)
+    factor_dists = {k: Counter() for k in DIFFICULTY_FACTORS}
+    by_total = Counter()
+    uncertain_cases, low_conf_cases = [], []
+    single_non_easy, seq_easy, boundary_cases = [], [], []
+    for _, rec in records:
+        tid = rec.get("task_id")
+        lvl = rec.get("estimated_difficulty")
+        by_diff_source[rec.get("source")][lvl] += 1
+        by_diff_domain[rec.get("domain")][lvl] += 1
+        by_diff_cpx[rec.get("complexity")][lvl] += 1
+        factors = rec.get("difficulty_factors") if isinstance(rec.get("difficulty_factors"), dict) else {}
+        for k in DIFFICULTY_FACTORS:
+            v = factors.get(k)
+            factor_dists[k]["null" if v is None else v] += 1
+        total = difficulty_total(factors)
+        if total is not None:
+            by_total[total] += 1
+        if lvl == "uncertain":
+            uncertain_cases.append(tid)
+        if rec.get("difficulty_confidence") == "low":
+            low_conf_cases.append(f"{tid}（{lvl}）")
+        if rec.get("complexity") == "single_call" and lvl in ("medium", "hard", "uncertain"):
+            single_non_easy.append(f"{tid}（{lvl}）")
+        if rec.get("complexity") == "sequential_dependent" and lvl == "easy":
+            seq_easy.append(tid)
+        # 等级边界案例：easy 总分=2；medium 总分=3 或 5；hard 但总分<6（由 r=2 / p=2 条件触发）
+        if total is not None and lvl != "uncertain":
+            if (lvl == "easy" and total == 2) or (lvl == "medium" and total in (3, 5)) or (
+                    lvl == "hard" and total < 6):
+                trigger = []
+                if factors.get("reasoning_implementation") == 2:
+                    trigger.append("r=2")
+                if total >= 6:
+                    trigger.append("总分>=6")
+                if factors.get("planning_adaptation") == 2 and (
+                        (factors.get("tool_parameter_burden") or 0) >= 1
+                        or (factors.get("verification_burden") or 0) >= 1):
+                    trigger.append("p=2且他项>=1")
+                why = "、".join(trigger) if trigger else "常规映射"
+                boundary_cases.append(f"{tid}（{lvl}，总分 {total}，{why}）")
+
     unknown_cpx = [rec.get("task_id") for _, rec in records if rec.get("complexity") == "unknown"]
     needs_review = [rec.get("task_id") for _, rec in records if rec.get("review_status") == "needs_review"]
 
@@ -385,12 +541,14 @@ def make_stats(records, expected, missing, extra, no_gt, coverage_info):
     lines.append("# 标注数据统计（由 check_annotations.py 自动生成，请勿手改）\n")
     lines.append("")
     lines.append("> 复杂度口径：一次工具调用 = 一次对外部服务工具（MCP/API）的调用，或一次 Agent 发起的 shell 命令执行；分布为最简可行调用路径（下界、推断），非对 Agent 实际调用轨迹的测量。")
+    lines.append("> 难度口径：`estimated_difficulty` 是任务**开始前**的预估难度（按指南第 8 节四因素 0/1/2 映射），不是 Agent 实际成功率，也不是 `complexity` 的别名；分布未经过实际执行验证。")
     lines.append(f"- 总记录数: {len(records)}（TAC {by_source.get('the_agent_company', 0)} + Azure {by_source.get('azure', 0)}）")
     lines.append(f"- 未覆盖任务: {len(missing)} 个" + (f": {sorted(missing)}" if missing else ""))
     if extra:
         lines.append(f"- 清单外任务: {len(extra)} 个: {sorted(extra)}")
     lines.append(f"- complexity=unknown: {len(unknown_cpx)} 个" + (f": {sorted(unknown_cpx)}" if unknown_cpx else ""))
     lines.append(f"- review_status=needs_review: {len(needs_review)} 个" + (f": {sorted(needs_review)}" if needs_review else ""))
+    lines.append(f"- estimated_difficulty: " + " / ".join(f"{lvl} {by_diff.get(lvl, 0)}" for lvl in DIFFICULTIES))
     lines.append(f"- 无 gt 工具参考: {len(no_gt)} 个" + (f": {sorted(no_gt)}" if no_gt else ""))
 
     lines.append("\n## 领域分布")
@@ -408,6 +566,47 @@ def make_stats(records, expected, missing, extra, no_gt, coverage_info):
     lines.append("\n## 标签分布")
     for t, n in by_tag.most_common():
         lines.append(f"- {t}: {n}")
+
+    # ---- v4 难度统计输出 ----
+    lines.append("\n## 预估任务难度分布（estimated_difficulty）")
+    for lvl in DIFFICULTIES:
+        n = by_diff.get(lvl, 0)
+        if n:
+            lines.append(f"- {lvl}: {n}")
+    lines.append("\n## 难度因素分布（0/1/2/null）")
+    for k in DIFFICULTY_FACTORS:
+        dist = factor_dists[k]
+        parts = ", ".join(f"{v}: {dist.get(v, 0)}" for v in (0, 1, 2, "null") if dist.get(v, 0))
+        lines.append(f"- {k}: {parts}")
+    lines.append("\n## 难度总分分布（仅四因素均为整数的记录）")
+    for t in sorted(by_total):
+        lines.append(f"- 总分 {t}: {by_total[t]}")
+    lines.append("\n## 难度置信度分布（difficulty_confidence）")
+    for c in CONFIDENCES:
+        n = by_diff_conf.get(c, 0)
+        if n:
+            lines.append(f"- {c}: {n}")
+    lines.append("\n## 按来源 × 难度")
+    for s in SOURCES:
+        if s not in by_diff_source:
+            continue
+        c = by_diff_source[s]
+        parts = ", ".join(f"{lvl} {c.get(lvl, 0)}" for lvl in DIFFICULTIES)
+        lines.append(f"- {s}（{sum(c.values())}）: {parts}")
+    lines.append("\n## 按领域 × 难度")
+    for d in DOMAINS:
+        if d not in by_diff_domain:
+            continue
+        c = by_diff_domain[d]
+        parts = ", ".join(f"{lvl} {c.get(lvl, 0)}" for lvl in DIFFICULTIES)
+        lines.append(f"- {d}（{sum(c.values())}）: {parts}")
+    lines.append("\n## 按现有 complexity × 难度（仅为交叉分布，不构成映射约束）")
+    for cpx in COMPLEXITIES:
+        if cpx not in by_diff_cpx:
+            continue
+        c = by_diff_cpx[cpx]
+        parts = ", ".join(f"{lvl} {c.get(lvl, 0)}" for lvl in DIFFICULTIES)
+        lines.append(f"- {cpx}（{sum(c.values())}）: {parts}")
 
     lines.append("\n## 容易混淆的案例（供人工复核重点看）")
     lines.append("")
@@ -429,7 +628,31 @@ def make_stats(records, expected, missing, extra, no_gt, coverage_info):
             lines.append(f"### {key}（{len(items)} 个）")
             lines.extend(f"- {t}" for t in items)
             lines.append("")
-    lines.append("## 清单与磁盘核对")
+    lines.append("\n## 难度复核重点（自动筛选，供人工复核）")
+    lines.append("")
+    if uncertain_cases:
+        lines.append("### estimated_difficulty=uncertain（需确认材料确实不足）")
+        lines.extend(f"- {t}" for t in sorted(uncertain_cases))
+        lines.append("")
+    if low_conf_cases:
+        lines.append("### difficulty_confidence=low")
+        lines.extend(f"- {t}" for t in sorted(low_conf_cases))
+        lines.append("")
+    if single_non_easy:
+        lines.append("### 单次调用但难度非 easy（检查是否被 complexity 机械带偏）")
+        lines.extend(f"- {t}" for t in sorted(single_non_easy))
+        lines.append("")
+    if seq_easy:
+        lines.append("### 顺序依赖但难度 easy（多次调用但操作常规明确）")
+        lines.extend(f"- {t}" for t in sorted(seq_easy))
+        lines.append("")
+    if boundary_cases:
+        lines.append(f"### 等级边界案例（{len(boundary_cases)} 个：easy 总分=2 / medium 总分=3 或 5 / hard 总分<6）")
+        lines.extend(f"- {t}" for t in sorted(boundary_cases))
+        lines.append("")
+    lines.append("> 说明：`estimated_difficulty` 是任务开始前的预估难度（按指南第 8 节四因素映射），**不是** Agent 实际成功率，也不是 `complexity` 的别名；上述分布未经过实际执行验证。")
+
+    lines.append("\n## 清单与磁盘核对")
     for i in coverage_info:
         lines.append(f"- {i}")
 
@@ -463,8 +686,13 @@ def main():
     make_stats(records, expected, missing, extra, no_gt, coverage_info)
 
     n_rec = len({rec.get("task_id") for _, rec in records})
+    diff_counts = {}
+    for _, rec in records:
+        k = rec.get("estimated_difficulty")
+        diff_counts[k] = diff_counts.get(k, 0) + 1
     print(f"\n=== 校验汇总 ===")
     print(f"记录数: {len(records)}（唯一 task_id: {n_rec}）; 预期任务: {len(expected)}; 未覆盖: {len(missing)}")
+    print("难度分布: " + " / ".join(f"{lvl} {diff_counts.get(lvl, 0)}" for lvl in DIFFICULTIES))
     print(f"错误: {len(errors)}; 警告: {len(warns)}")
     if errors:
         return 1

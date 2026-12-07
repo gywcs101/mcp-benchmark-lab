@@ -24,7 +24,22 @@ XLSX_PATH = DS_DIR / "task_annotations.xlsx"
 HEADERS = [
     "task_id", "source", "task_path", "domain", "subdomain", "complexity",
     "tags", "evidence_files", "evidence_notes", "direct_fields", "reason", "confidence", "review_status",
+    "estimated_difficulty", "difficulty_score", "difficulty_factors", "difficulty_reason", "difficulty_confidence",
 ]
+
+# v4：预估任务难度（与 annotation_guidelines.md 第 8 节一致；check_annotations.py 负责校验）
+DIFFICULTY_LEVELS = {
+    "easy": "操作基本明确，探索和决策少，交付物容易验证",
+    "medium": "需要一定的信息获取、参数确定、跨步骤协调或内容处理，但解决路径相对明确",
+    "hard": "需要开放式设计或编码、较复杂的推理与环境探索，或需要反复调试和严格验证",
+    "uncertain": "现有材料不足以可靠预估难度（不猜测）",
+}
+DIFFICULTY_FACTORS = {
+    "planning_adaptation": "规划与适应：0 路径明确 / 1 需中间信息安排后续 / 2 需探索、比较方案或据反馈调整",
+    "tool_parameter_burden": "工具选择与参数确定：0 明确 / 1 需提取转换部分关键参数 / 2 需辨别相似工具或较多动态参数",
+    "reasoning_implementation": "核心推理与实现：0 常规 / 1 一定数据处理、计算或局部改码 / 2 开放式编码、复杂分析或未给实现方案",
+    "verification_burden": "验证负担：0 单一明确检查 / 1 多个结果或约束 / 2 测试调试迭代、集成/性能验证或严格约束",
+}
 
 # 与 annotation_guidelines.md 保持一致（check_annotations.py 负责校验）
 DOMAINS = {
@@ -88,10 +103,31 @@ def load_records(path: Path):
     return records
 
 
+def difficulty_score(factors):
+    """四因素总分；uncertain/含 null 时返回 '—'。"""
+    if not isinstance(factors, dict):
+        return "—"
+    vals = [factors.get(k) for k in DIFFICULTY_FACTORS]
+    if all(isinstance(v, int) and not isinstance(v, bool) for v in vals):
+        return str(sum(vals))
+    return "—"
+
+
+def difficulty_factor_text(factors):
+    if not isinstance(factors, dict):
+        return ""
+    parts = []
+    for k in DIFFICULTY_FACTORS:
+        v = factors.get(k)
+        parts.append(f"{k}={v}" if v is not None else f"{k}=null")
+    return " | ".join(parts)
+
+
 def row_of(rec):
     tags = rec.get("tags") or []
     ev = rec.get("evidence") or {}
     files = ev.get("files") or []
+    factors = rec.get("difficulty_factors") or {}
     return [
         rec.get("task_id", ""),
         rec.get("source", ""),
@@ -106,6 +142,11 @@ def row_of(rec):
         rec.get("reason", "") or "",
         rec.get("confidence", ""),
         rec.get("review_status", ""),
+        rec.get("estimated_difficulty", ""),
+        difficulty_score(factors),
+        difficulty_factor_text(factors),
+        rec.get("difficulty_reason", "") or "",
+        rec.get("difficulty_confidence", ""),
     ]
 
 
@@ -147,10 +188,12 @@ def main():
         "task_id": 42, "source": 18, "task_path": 58, "domain": 26, "subdomain": 26,
         "complexity": 24, "tags": 46, "evidence_files": 56, "evidence_notes": 62,
         "direct_fields": 30, "reason": 62, "confidence": 11, "review_status": 15,
+        "estimated_difficulty": 16, "difficulty_score": 14, "difficulty_factors": 56,
+        "difficulty_reason": 62, "difficulty_confidence": 16,
     }
     for col, h in enumerate(HEADERS, 1):
         ws.column_dimensions[get_column_letter(col)].width = widths[h]
-    wrap_cols = {6, 8, 9, 10, 11}
+    wrap_cols = {6, 8, 9, 10, 11, 16, 17}
     for row in ws.iter_rows(min_row=2):
         for cell in row:
             if cell.column in wrap_cols:
@@ -177,6 +220,12 @@ def main():
         ws2.append(["confidence", v, ""])
     for v in REVIEW_STATUS:
         ws2.append(["review_status", v, ""])
+    for v, desc in DIFFICULTY_LEVELS.items():
+        ws2.append(["estimated_difficulty", v, desc])
+    for f, desc in DIFFICULTY_FACTORS.items():
+        ws2.append(["difficulty_factor", f, desc])
+    for v in CONFIDENCE:
+        ws2.append(["difficulty_confidence", v, ""])
     ws2.column_dimensions["A"].width = 16
     ws2.column_dimensions["B"].width = 40
     ws2.column_dimensions["C"].width = 72
