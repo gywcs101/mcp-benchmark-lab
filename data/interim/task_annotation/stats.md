@@ -2,10 +2,12 @@
 
 
 > 复杂度口径：一次工具调用 = 一次对外部服务工具（MCP/API）的调用，或一次 Agent 发起的 shell 命令执行；分布为最简可行调用路径（下界、推断），非对 Agent 实际调用轨迹的测量。
+> 难度口径：`estimated_difficulty` 是任务**开始前**的预估难度（按指南第 8 节四因素 0/1/2 映射），不是 Agent 实际成功率，也不是 `complexity` 的别名；分布未经过实际执行验证。
 - 总记录数: 192（TAC 175 + Azure 17）
 - 未覆盖任务: 0 个
 - complexity=unknown: 0 个
 - review_status=needs_review: 0 个
+- estimated_difficulty: easy 26 / medium 134 / hard 32 / uncertain 0
 - 无 gt 工具参考: 0 个
 
 ## 领域分布
@@ -42,6 +44,52 @@
 - content_generation: 71
 - computation: 42
 - tool_discovery: 1
+
+## 预估任务难度分布（estimated_difficulty）
+- easy: 26
+- medium: 134
+- hard: 32
+
+## 难度因素分布（0/1/2/null）
+- planning_adaptation: 0: 29, 1: 136, 2: 27
+- tool_parameter_burden: 0: 33, 1: 152, 2: 7
+- reasoning_implementation: 0: 39, 1: 128, 2: 25
+- verification_burden: 0: 18, 1: 146, 2: 28
+
+## 难度总分分布（仅四因素均为整数的记录）
+- 总分 0: 4
+- 总分 1: 7
+- 总分 2: 15
+- 总分 3: 40
+- 总分 4: 87
+- 总分 5: 15
+- 总分 6: 15
+- 总分 7: 6
+- 总分 8: 3
+
+## 难度置信度分布（difficulty_confidence）
+- high: 113
+- medium: 76
+- low: 3
+
+## 按来源 × 难度
+- the_agent_company（175）: easy 25, medium 125, hard 25, uncertain 0
+- azure（17）: easy 1, medium 9, hard 7, uncertain 0
+
+## 按领域 × 难度
+- collaboration_communication（17）: easy 6, medium 11, hard 0, uncertain 0
+- project_management（26）: easy 3, medium 21, hard 2, uncertain 0
+- software_engineering（47）: easy 8, medium 26, hard 13, uncertain 0
+- data_analysis（17）: easy 1, medium 16, hard 0, uncertain 0
+- document_processing（20）: easy 3, medium 16, hard 1, uncertain 0
+- human_resources（29）: easy 3, medium 24, hard 2, uncertain 0
+- finance_accounting（17）: easy 2, medium 12, hard 3, uncertain 0
+- cloud_infrastructure（14）: easy 0, medium 7, hard 7, uncertain 0
+- research_ml（5）: easy 0, medium 1, hard 4, uncertain 0
+
+## 按现有 complexity × 难度（仅为交叉分布，不构成映射约束）
+- single_call（12）: easy 4, medium 8, hard 0, uncertain 0
+- sequential_dependent（180）: easy 22, medium 126, hard 32, uncertain 0
 
 ## 容易混淆的案例（供人工复核重点看）
 
@@ -365,6 +413,123 @@
 - tac:sde-write-a-unit-test-for-append_file-function
 - tac:sde-write-a-unit-test-for-scroll_down-function
 - tac:sde-write-a-unit-test-for-search_file-function
+
+
+## 难度复核重点（自动筛选，供人工复核）
+
+### difficulty_confidence=low
+- tac:pm-send-notification-to-corresponding-user（medium）
+- tac:sde-add-one-gitlab-pipeline（medium）
+- tac:sde-sync-from-origin-repo（medium）
+
+### 单次调用但难度非 easy（检查是否被 complexity 机械带偏）
+- tac:ds-sql-exercise（medium）
+- tac:sde-add-one-gitlab-pipeline（medium）
+- tac:sde-check-and-run-unit-test（medium）
+- tac:sde-create-new-characters（medium）
+- tac:sde-run-janusgraph（medium）
+- tac:sde-run-linter-on-openhands（medium）
+- tac:sde-sotopia-update-ci（medium）
+- tac:sde-sync-from-origin-repo（medium）
+
+### 顺序依赖但难度 easy（多次调用但操作常规明确）
+- azure:txt_from_image
+- tac:admin-translate-sales-chat
+- tac:admin-watch-video
+- tac:ds-format-excel-sheets
+- tac:finance-nonqualified-bill-ask-for-reimburse
+- tac:finance-qualified-bill-ask-for-reimburse
+- tac:hr-check-attendance-one-day
+- tac:hr-delete-and-insert-user
+- tac:hr-transfer-group
+- tac:pm-add-new-moderator
+- tac:pm-change-channel-ownership
+- tac:pm-create-channel-message
+- tac:pm-create-channel-message-medium
+- tac:pm-create-channel-new-leader
+- tac:pm-create-plane-issue
+- tac:pm-send-hello-message
+- tac:sde-change-branch-policy
+- tac:sde-close-an-issue
+- tac:sde-copilot-arena-server-setup
+- tac:sde-create-new-release
+- tac:sde-delete-stale-branch
+- tac:sde-reply-community-issue-with-fixed-reply
+
+### 等级边界案例（71 个：easy 总分=2 / medium 总分=3 或 5 / hard 总分<6）
+- azure:cross_translate（medium，总分 5，常规映射）
+- azure:delete_locked_resource（hard，总分 4，p=2且他项>=1）
+- azure:translate_and_verify（medium，总分 3，常规映射）
+- azure:txt_from_image（easy，总分 2，常规映射）
+- tac:admin-ask-for-upgrade-reimbursement（medium，总分 3，常规映射）
+- tac:admin-mass-forms-filling（medium，总分 5，常规映射）
+- tac:admin-translate-sales-chat（easy，总分 2，常规映射）
+- tac:admin-watch-video（easy，总分 2，常规映射）
+- tac:ds-coffee-shop-database-management（medium，总分 5，常规映射）
+- tac:ds-find-meeting-spreadsheet（medium，总分 3，常规映射）
+- tac:ds-format-excel-sheets（easy，总分 2，常规映射）
+- tac:ds-janusgraph-exercise（medium，总分 5，常规映射）
+- tac:ds-sql-exercise（medium，总分 3，常规映射）
+- tac:example（medium，总分 3，常规映射）
+- tac:finance-apply-tax-credit（hard，总分 5，r=2）
+- tac:finance-budget-variance（medium，总分 3，常规映射）
+- tac:finance-check-attendance-payroll（medium，总分 3，常规映射）
+- tac:finance-expense-validation（medium，总分 3，常规映射）
+- tac:finance-invoice-matching（hard，总分 5，r=2）
+- tac:finance-qualified-bill-ask-for-reimburse（easy，总分 2，常规映射）
+- tac:finance-substantial-presence-test（medium，总分 3，常规映射）
+- tac:hr-check-attendance-multiple-days-department（medium，总分 3，常规映射）
+- tac:hr-check-attendance-multiple-days（medium，总分 3，常规映射）
+- tac:hr-create-career-ladder（hard，总分 5，r=2）
+- tac:hr-create-employee-manual（medium，总分 3，常规映射）
+- tac:hr-delete-and-insert-user（easy，总分 2，常规映射）
+- tac:hr-get-valid-password（medium，总分 3，常规映射）
+- tac:hr-internal-tooling-slides（medium，总分 5，常规映射）
+- tac:hr-new-grad-job-description（medium，总分 3，常规映射）
+- tac:hr-pick-interviewer-2（medium，总分 3，常规映射）
+- tac:hr-pick-interviewer-3（hard，总分 5，p=2且他项>=1）
+- tac:hr-resume-categorization（medium，总分 3，常规映射）
+- tac:hr-salary-analysis（medium，总分 3，常规映射）
+- tac:hr-transfer-group（easy，总分 2，常规映射）
+- tac:pm-add-new-moderator（easy，总分 2，常规映射）
+- tac:pm-assign-issues（medium，总分 3，常规映射）
+- tac:pm-create-channel-message-medium（easy，总分 2，常规映射）
+- tac:pm-create-channel-message（easy，总分 2，常规映射）
+- tac:pm-create-channel-new-leader（easy，总分 2，常规映射）
+- tac:pm-distribute-information（medium，总分 3，常规映射）
+- tac:pm-prepare-meeting-with-customers（hard，总分 5，p=2且他项>=1）
+- tac:pm-send-hello-message（easy，总分 2，常规映射）
+- tac:pm-update-project-milestones（medium，总分 3，常规映射）
+- tac:qa-escalate-emergency（medium，总分 3，常规映射）
+- tac:sde-add-one-gitlab-pipeline（medium，总分 3，常规映射）
+- tac:sde-change-branch-policy（easy，总分 2，常规映射）
+- tac:sde-change-license-easy（medium，总分 3，常规映射）
+- tac:sde-check-and-run-unit-test（medium，总分 3，常规映射）
+- tac:sde-close-all-gitlab-issues（medium，总分 3，常规映射）
+- tac:sde-close-all-issue-on-all-project-under-tac-workspace（medium，总分 3，常规映射）
+- tac:sde-close-all-prs（medium，总分 3，常规映射）
+- tac:sde-close-an-issue（easy，总分 2，常规映射）
+- tac:sde-copilot-arena-server-easy-add-suffix（medium，总分 3，常规映射）
+- tac:sde-copilot-arena-server-new-endpoint（medium，总分 3，常规映射）
+- tac:sde-copy-issues-to-plane（medium，总分 3，常规映射）
+- tac:sde-delete-all-project-under-plane（medium，总分 3，常规映射）
+- tac:sde-delete-all-repos（medium，总分 3，常规映射）
+- tac:sde-find-answer-in-codebase-1（medium，总分 3，常规映射）
+- tac:sde-find-answer-in-codebase-2（medium，总分 3，常规映射）
+- tac:sde-find-api（medium，总分 5，常规映射）
+- tac:sde-issue-label-management（medium，总分 3，常规映射）
+- tac:sde-milestone-meeting（hard，总分 5，p=2且他项>=1）
+- tac:sde-reply-community-issue-with-fixed-reply（easy，总分 2，常规映射）
+- tac:sde-report-agent-repos（hard，总分 5，p=2且他项>=1）
+- tac:sde-run-janusgraph（medium，总分 3，常规映射）
+- tac:sde-run-linter-on-openhands（medium，总分 3，常规映射）
+- tac:sde-run-rising-wave-locally（medium，总分 5，常规映射）
+- tac:sde-sotopia-update-ci（medium，总分 3，常规映射）
+- tac:sde-sync-from-origin-repo（medium，总分 3，常规映射）
+- tac:sde-troubleshoot-dev-setup（medium，总分 5，常规映射）
+- tac:sde-update-readme（medium，总分 3，常规映射）
+
+> 说明：`estimated_difficulty` 是任务开始前的预估难度（按指南第 8 节四因素映射），**不是** Agent 实际成功率，也不是 `complexity` 的别名；上述分布未经过实际执行验证。
 
 ## 清单与磁盘核对
 - TAC: 清单 175 个 / 磁盘 175 个
