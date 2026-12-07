@@ -4,7 +4,7 @@
 
 | 文件 | 内容 | 维护人 |
 |---|---|---|
-| [annotation-guidelines.md](annotation-guidelines.md) | 任务分类标注指南（v3），`task_annotations.jsonl` 的标注契约 | 姚怀宇 |
+| [annotation-guidelines.md](annotation-guidelines.md) | 任务分类标注指南（v4），含预估难度规则 | 姚怀宇 |
 | [task-reconciliation.md](task-reconciliation.md) | 175 TAC + 17 Azure 任务清单的纳入/排除核对记录 | 姚怀宇 |
 | [task-taxonomy.md](task-taxonomy.md) | 三种分类法（领域 / 调用复杂度 / 多维标注）的口径说明 | 姚怀宇 |
 | [task-extension-design.md](task-extension-design.md) | 新增任务设计与评测机制（待补） | 杨弘安 |
