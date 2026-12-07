@@ -6,12 +6,15 @@ data/raw/*/*
 data/raw/*/*/*
 !data/raw/*/*/README.md
 
-# ---- 模型权重：只保留 README 与下载脚本 ----
+# ---- 模型权重：只保留说明、清单与下载脚本 ----
 models/*
 !models/README.md
 !models/*.md
 !models/*.sh
 !models/*.py
+!models/*.yaml
+!models/*.yml
+!models/*.json
 
 # ---- Python ----
 __pycache__/
