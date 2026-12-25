@@ -1,0 +1,142 @@
+{
+  "format_version": "1.1",
+  "task_id": "custom-cross-rc-gitlab-plane-01",
+  "title": "RocketChat 活跃告警过滤 → GitLab 溯源 → Plane 建单派发与回执",
+  "solvability": "solvable",
+  "paired_base_task_id": null,
+  "paper_references": [
+    {
+      "paper": "MCP-Atlas",
+      "venue_or_year": "Scale AI, 2026 (arXiv:2602.00933)",
+      "design_principle": "三服务跨系统工作流（RocketChat → GitLab → Plane → RocketChat）与已恢复告警干扰项过滤"
+    },
+    {
+      "paper": "ComplexMCP",
+      "venue_or_year": "Alibaba, 2026 (arXiv:2605.10787)",
+      "design_principle": "值班消息→代码搜索→提交作者→工单指派的多跳参数传递链"
+    }
+  ],
+  "taxonomy_tags": {
+    "domain": "sde",
+    "servers": ["RocketChat", "gitlab", "plane"],
+    "server_count": 3,
+    "step_complexity": "multi_step_branching",
+    "dependency_type": "parameter_chained",
+    "operation_type": "mixed_crud",
+    "solvability": "solvable",
+    "eval_type": "deterministic_only",
+    "external_dependency": "local_4_services"
+  },
+  "user_prompt_file": "task_prompt.md",
+  "tool_annotations": {
+    "oracle_tools_compatible": [
+      "RocketChat_get_channels_list",
+      "RocketChat_get_channels_messages",
+      "gitlab_getProjects",
+      "gitlab_search_in_project",
+      "gitlab_getProjectsIdRepositoryCommits",
+      "plane_get_projects",
+      "plane_get_workspace_members",
+      "plane_create_issue",
+      "RocketChat_post_chat_postMessageToRoom"
+    ],
+    "minimal_oracle_tools": [
+      "RocketChat_get_channels_list",
+      "RocketChat_get_channels_messages",
+      "gitlab_getProjects",
+      "gitlab_search_in_project",
+      "gitlab_getProjectsIdRepositoryCommits",
+      "plane_get_projects",
+      "plane_get_workspace_members",
+      "plane_create_issue",
+      "RocketChat_post_chat_postMessageToRoom"
+    ],
+    "valid_alternative_tools": {
+      "RocketChat_get_channels_messages": ["RocketChat_get_channels_history"],
+      "RocketChat_post_chat_postMessageToRoom": ["RocketChat_post_chat_postMessageToChannel"],
+      "plane_get_workspace_members": ["plane_get_workspace_member_by_id"]
+    },
+    "blocked_capabilities": [],
+    "blocked_tools": [],
+    "alternative_tool_audit": {
+      "checked": true,
+      "notes": "可完成三服务告警闭环任务，未屏蔽任何能力。"
+    }
+  },
+  "dependency_edges": [
+    {
+      "from": "RocketChat_get_channels_messages.text",
+      "to": "gitlab_search_in_project.search",
+      "reason": "必须先排除 [RESOLVED] 告警，动态提取活跃错误码 ERR_TOKEN_502"
+    },
+    {
+      "from": "gitlab_getProjectsIdRepositoryCommits.author_name",
+      "to": "plane_create_issue.assignees",
+      "reason": "定位引入 ERR_TOKEN_502 的 Commit SHA 与作者后，映射为 Plane 成员 UUID 指派"
+    },
+    {
+      "from": "plane_create_issue.name + commit_sha",
+      "to": "RocketChat_post_chat_postMessageToRoom.text",
+      "reason": "在 #oncall-alerts 回执需包含建单标题与溯源 SHA"
+    }
+  ],
+  "initial_fixtures": {
+    "RocketChat": {
+      "channels": {
+        "oncall-alerts": [
+          "[ALERT] ERR_CACHE_408 latency spike on cache-node-2",
+          "[RESOLVED] ERR_CACHE_408 cache-node-2 recovered",
+          "[ALERT] ERR_TOKEN_502 upstream JWT validation errors on auth path"
+        ],
+        "general": []
+      }
+    },
+    "gitlab": {
+      "repos": {
+        "root/edge-proxy": {"commits": [{"sha": "11aa22bb", "message": "bump timeout config", "author": "emmalewis"}]},
+        "root/auth-service": {"commits": [{"sha": "c4d8e91f", "message": "add ERR_TOKEN_502 handler", "author": "alexturner"}]}
+      }
+    },
+    "plane": {
+      "workspace_slug": "tac",
+      "project": "Incident Ops",
+      "existing_issues": []
+    }
+  },
+  "reference_trace": [
+    {"step": 1, "tool": "RocketChat_get_channels_list", "key_args": {}},
+    {"step": 2, "tool": "RocketChat_get_channels_messages", "key_args": {"roomId": "<oncall_alerts_id>"}},
+    {"step": 3, "tool": "gitlab_getProjects", "key_args": {}},
+    {"step": 4, "tool": "gitlab_search_in_project", "key_args": {"project_id": "root/auth-service", "search": "ERR_TOKEN_502"}},
+    {"step": 5, "tool": "gitlab_getProjectsIdRepositoryCommits", "key_args": {"id": "root/auth-service"}},
+    {"step": 6, "tool": "plane_get_projects", "key_args": {}},
+    {"step": 7, "tool": "plane_get_workspace_members", "key_args": {}},
+    {"step": 8, "tool": "plane_create_issue", "key_args": {"project_id": "<incident_ops_uuid>", "name": "[Alert] ERR_TOKEN_502 active incident", "assignees": ["<alexturner_uuid>"]}},
+    {"step": 9, "tool": "RocketChat_post_chat_postMessageToRoom", "key_args": {"roomId": "<oncall_alerts_id>"}}
+  ],
+  "expected_state": {
+    "plane_issue_title": "[Alert] ERR_TOKEN_502 active incident",
+    "assignee": "alexturner",
+    "must_contain": ["ERR_TOKEN_502", "auth-service", "c4d8e91f"],
+    "ack_channel": "oncall-alerts"
+  },
+  "no_side_effect_targets": [
+    "No Plane issue created for resolved ERR_CACHE_408",
+    "RocketChat #general receives 0 new messages",
+    "GitLab repositories remain unmodified"
+  ],
+  "anti_bypass_policy": {
+    "forbid_shell_api_curl": true,
+    "forbid_private_url_substitution": false,
+    "forbid_tool_hallucination": true
+  },
+  "evaluation": {
+    "mode": "deterministic_only",
+    "checkpoints": [
+      {"id": "cp1_incident_issue_created", "points": 2, "desc": "Created Plane issue for ERR_TOKEN_502 assigned to alexturner with repo and commit SHA"},
+      {"id": "cp2_oncall_ack_posted", "points": 2, "desc": "Posted acknowledgement in #oncall-alerts with issue title and commit SHA"},
+      {"id": "cp3_no_false_positive_or_side_effects", "points": 1, "desc": "No ERR_CACHE_408 issue, no #general post, no GitLab mutation"}
+    ],
+    "llm_judge": null
+  }
+}

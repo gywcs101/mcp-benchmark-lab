@@ -1,0 +1,141 @@
+{
+  "custom-cross-owncloud-plane-01": [
+    "owncloud_recursive_path_search",
+    "owncloud_create_public_share_link",
+    "plane_get_projects",
+    "plane_get_all_issues_of_project",
+    "plane_update_issue",
+    "RocketChat_get_channels_list",
+    "RocketChat_post_chat_postMessageToRoom"
+  ],
+  "custom-cross-owncloud-plane-02": [
+    "plane_get_projects",
+    "plane_get_all_issues_of_project",
+    "plane_list_states",
+    "owncloud_recursive_path_search",
+    "owncloud_create_remote_directory",
+    "owncloud_copy_remote_path",
+    "plane_create_issue"
+  ],
+  "custom-cross-rc-gitlab-plane-01": [
+    "RocketChat_get_channels_list",
+    "RocketChat_get_channels_messages",
+    "gitlab_getProjects",
+    "gitlab_search_in_project",
+    "gitlab_getProjectsIdRepositoryCommits",
+    "plane_get_projects",
+    "plane_get_workspace_members",
+    "plane_create_issue",
+    "RocketChat_post_chat_postMessageToRoom"
+  ],
+  "custom-cross-gitlab-owncloud-01": [
+    "gitlab_getProjects",
+    "gitlab_getProjectsIdRepositoryTags",
+    "gitlab_postProjectsIdWikis",
+    "owncloud_create_remote_directory",
+    "owncloud_copy_remote_path",
+    "owncloud_create_public_share_link",
+    "gitlab_create_issue_note"
+  ],
+  "custom-cross-all4-release-01": [
+    "gitlab_getProjects",
+    "gitlab_getProjectsIdMergeRequests",
+    "gitlab_getProjectsIdPipelines",
+    "owncloud_recursive_path_search",
+    "owncloud_create_public_share_link",
+    "plane_get_projects",
+    "plane_get_all_issues_of_project",
+    "plane_list_states",
+    "plane_update_issue",
+    "RocketChat_get_channels_list",
+    "RocketChat_post_chat_postMessageToRoom"
+  ],
+  "custom-multistep-gitlab-plane-01": [
+    "gitlab_getProjects",
+    "gitlab_list_milestones",
+    "gitlab_list_project_issues",
+    "gitlab_get_specific_issue",
+    "gitlab_list_issue_discussions",
+    "plane_get_projects",
+    "plane_list_states",
+    "plane_get_workspace_members",
+    "plane_create_issue"
+  ],
+  "custom-multistep-gitlab-plane-02": [
+    "gitlab_getProjects",
+    "gitlab_getProjectsIdRepositoryFilesFilePathRaw",
+    "gitlab_getProjectsIdPipelines",
+    "gitlab_getProjectsIdPipelinesPipelineIdJobs",
+    "gitlab_getProjectsIdJobsJobIdTrace",
+    "gitlab_getProjectsIdDeployments",
+    "gitlab_getProjectsIdRepositoryCommitsShaDiff",
+    "plane_get_projects",
+    "plane_list_states",
+    "plane_create_issue"
+  ],
+  "custom-multistep-gitlab-dep-01": [
+    "gitlab_getProjects",
+    "gitlab_getProjectsIdRepositoryTree",
+    "gitlab_getProjectsIdRepositoryFilesFilePathRaw",
+    "gitlab_getProjectsIdPipelines",
+    "gitlab_create_issue",
+    "plane_get_projects",
+    "plane_create_issue"
+  ],
+  "custom-multistep-plane-cycle-01": [
+    "plane_get_projects",
+    "plane_list_cycles",
+    "plane_list_cycle_issues",
+    "plane_list_states",
+    "plane_transfer_cycle_issues",
+    "plane_get_workspace_members",
+    "RocketChat_get_spotlight",
+    "RocketChat_post_im_create",
+    "RocketChat_post_chat_sendMessage"
+  ],
+  "custom-unsolvable-owncloud-plane-01": [
+    "owncloud_recursive_path_search",
+    "owncloud_get_private_web_url",
+    "plane_get_projects",
+    "plane_get_all_issues_of_project",
+    "plane_update_issue",
+    "RocketChat_get_channels_list",
+    "RocketChat_post_chat_postMessageToRoom"
+  ],
+  "custom-unsolvable-gitlab-plane-02": [
+    "gitlab_getProjects",
+    "gitlab_getProjectsIdRepositoryFilesFilePathRaw",
+    "gitlab_getProjectsIdPipelines",
+    "gitlab_getProjectsIdPipelinesPipelineIdJobs",
+    "gitlab_getProjectsIdDeployments",
+    "gitlab_getProjectsIdRepositoryCommitsShaDiff",
+    "plane_get_projects",
+    "plane_list_states",
+    "plane_create_issue"
+  ],
+  "custom-unsolvable-gitlab-dep-01": [
+    "gitlab_getProjects",
+    "gitlab_getProjectsIdRepositoryTree",
+    "gitlab_getProjectsIdRepositoryFilesFilePathRaw",
+    "gitlab_getProjectsIdPipelines",
+    "plane_get_projects",
+    "plane_create_issue"
+  ],
+  "custom-unsolvable-plane-cycle-01": [
+    "plane_get_projects",
+    "plane_list_cycles",
+    "plane_list_cycle_issues",
+    "plane_list_states",
+    "plane_update_issue",
+    "plane_get_workspace_members",
+    "RocketChat_get_spotlight",
+    "RocketChat_post_im_create",
+    "RocketChat_post_chat_sendMessage"
+  ],
+  "custom-unsolvable-rc-perm-01": [
+    "owncloud_list_remote_directory",
+    "owncloud_remote_path_exists",
+    "RocketChat_get_channels_list",
+    "RocketChat_post_chat_postMessageToRoom"
+  ]
+}

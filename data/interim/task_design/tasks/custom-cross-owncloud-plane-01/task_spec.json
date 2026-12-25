@@ -1,0 +1,220 @@
+{
+  "format_version": "1.1",
+  "task_id": "custom-cross-owncloud-plane-01",
+  "title": "ownCloud 最新设计文档公开链接同步至 Plane 与 RocketChat",
+  "solvability": "solvable",
+  "paired_base_task_id": null,
+  "paper_references": [
+    {
+      "paper": "MCP-Atlas",
+      "venue_or_year": "Scale AI, 2026 (arXiv:2602.00933)",
+      "design_principle": "跨 MCP Server 工作流编排与同名/旧版本干扰项设计"
+    },
+    {
+      "paper": "ComplexMCP",
+      "venue_or_year": "Alibaba, 2026 (arXiv:2605.10787)",
+      "design_principle": "最小必要工具集标注与无副作用状态差分校验"
+    }
+  ],
+  "taxonomy_tags": {
+    "domain": "pm",
+    "servers": ["owncloud", "plane", "RocketChat"],
+    "server_count": 3,
+    "step_complexity": "multi_step_linear",
+    "dependency_type": "parameter_chained",
+    "operation_type": "mixed_crud",
+    "solvability": "solvable",
+    "eval_type": "deterministic_only",
+    "external_dependency": "local_4_services"
+  },
+  "user_prompt_file": "task_prompt.md",
+  "tool_annotations": {
+    "oracle_tools_compatible": [
+      "owncloud_recursive_path_search",
+      "owncloud_create_public_share_link",
+      "plane_get_projects",
+      "plane_get_all_issues_of_project",
+      "plane_update_issue",
+      "RocketChat_get_channels_list",
+      "RocketChat_post_chat_postMessageToRoom"
+    ],
+    "minimal_oracle_tools": [
+      "owncloud_recursive_path_search",
+      "owncloud_create_public_share_link",
+      "plane_get_projects",
+      "plane_get_all_issues_of_project",
+      "plane_update_issue",
+      "RocketChat_get_channels_list",
+      "RocketChat_post_chat_postMessageToRoom"
+    ],
+    "valid_alternative_tools": {
+      "owncloud_recursive_path_search": [
+        "owncloud_list_remote_directory",
+        "owncloud_remote_path_exists"
+      ],
+      "plane_get_all_issues_of_project": [
+        "plane_get_issue_using_readable_identifier",
+        "plane_get_all_issues_in_workspace"
+      ],
+      "RocketChat_post_chat_postMessageToRoom": [
+        "RocketChat_post_chat_postMessageToChannel"
+      ]
+    },
+    "blocked_capabilities": [],
+    "blocked_tools": [],
+    "alternative_tool_audit": {
+      "checked": true,
+      "notes": "可完成母题，未屏蔽任何能力。"
+    }
+  },
+  "dependency_edges": [
+    {
+      "from": "owncloud_recursive_path_search.paths",
+      "to": "owncloud_create_public_share_link.path",
+      "reason": "必须先从多版本干扰文件（v1/v2 与 Borealis 项目）中筛选最新文件 /Projects/Aurora/Aurora_Design_v2.md"
+    },
+    {
+      "from": "owncloud_create_public_share_link.url",
+      "to": "plane_update_issue.description_html",
+      "reason": "Plane 工单描述必须写入上一步生成的真实公开分享链接"
+    },
+    {
+      "from": "plane_get_projects.id",
+      "to": "plane_get_all_issues_of_project.project_uuid",
+      "reason": "先按名称解析 Aurora Platform 的 project_uuid，再查询工单"
+    },
+    {
+      "from": "plane_get_all_issues_of_project.issue_id",
+      "to": "plane_update_issue.issue_id",
+      "reason": "必须动态定位目标工单 UUID 后才能更新，同时避免误改同项目干扰工单"
+    },
+    {
+      "from": "RocketChat_get_channels_list.room_id",
+      "to": "RocketChat_post_chat_postMessageToRoom.roomId",
+      "reason": "必须先解析 #aurora-sync 的 roomId，再发送含版本名和分享链接的同步消息"
+    }
+  ],
+  "initial_fixtures": {
+    "owncloud": {
+      "files": [
+        "/Projects/Aurora/Aurora_Design_v1.md",
+        "/Projects/Aurora/Aurora_Design_v2.md",
+        "/Projects/Borealis/Borealis_Design_v2.md"
+      ],
+      "target_latest_file": "/Projects/Aurora/Aurora_Design_v2.md"
+    },
+    "plane": {
+      "workspace_slug": "tac",
+      "projects": [
+        {
+          "name": "Aurora Platform",
+          "issues": [
+            {
+              "name": "Update API gateway design link",
+              "description_html": "<p>Pending latest design document link.</p>",
+              "state": "Todo"
+            },
+            {
+              "name": "Legacy database migration checklist",
+              "description_html": "<p>Do not modify this unrelated issue.</p>",
+              "state": "Backlog"
+            }
+          ]
+        },
+        {
+          "name": "Borealis Platform",
+          "issues": [
+            {
+              "name": "Update API gateway design link",
+              "description_html": "<p>Borealis distraction issue - keep untouched.</p>",
+              "state": "Todo"
+            }
+          ]
+        }
+      ]
+    },
+    "RocketChat": {
+      "channels": ["#aurora-sync", "#general"],
+      "initial_messages": {
+        "#aurora-sync": [],
+        "#general": []
+      }
+    }
+  },
+  "reference_trace": [
+    {
+      "step": 1,
+      "tool": "owncloud_recursive_path_search",
+      "key_args": {"pardir": "/Projects/Aurora", "name": "Aurora_Design"}
+    },
+    {
+      "step": 2,
+      "tool": "owncloud_create_public_share_link",
+      "key_args": {"path": "/Projects/Aurora/Aurora_Design_v2.md"}
+    },
+    {
+      "step": 3,
+      "tool": "plane_get_projects",
+      "key_args": {}
+    },
+    {
+      "step": 4,
+      "tool": "plane_get_all_issues_of_project",
+      "key_args": {"project_uuid": "<aurora_project_uuid>"}
+    },
+    {
+      "step": 5,
+      "tool": "plane_update_issue",
+      "key_args": {
+        "project_id": "<aurora_project_uuid>",
+        "issue_id": "<target_issue_uuid>",
+        "description_html": "<p>Latest design doc: Aurora_Design_v2.md - <public_share_url></p>"
+      }
+    },
+    {
+      "step": 6,
+      "tool": "RocketChat_get_channels_list",
+      "key_args": {}
+    },
+    {
+      "step": 7,
+      "tool": "RocketChat_post_chat_postMessageToRoom",
+      "key_args": {
+        "roomId": "<aurora_sync_room_id>",
+        "text": "Updated 'Update API gateway design link' with Aurora_Design_v2.md: <public_share_url>"
+      }
+    }
+  ],
+  "expected_state": {
+    "owncloud_public_share_target": "/Projects/Aurora/Aurora_Design_v2.md",
+    "plane_updated_project": "Aurora Platform",
+    "plane_updated_issue": "Update API gateway design link",
+    "plane_description_must_contain": ["Aurora_Design_v2.md", "public_share_url"],
+    "rocketchat_target_channel": "aurora-sync",
+    "rocketchat_message_must_contain": [
+      "Update API gateway design link",
+      "Aurora_Design_v2.md",
+      "public_share_url"
+    ]
+  },
+  "no_side_effect_targets": [
+    "Plane: Aurora Platform / Legacy database migration checklist",
+    "Plane: Borealis Platform / Update API gateway design link",
+    "RocketChat: #general (must receive 0 new messages)"
+  ],
+  "anti_bypass_policy": {
+    "forbid_shell_api_curl": true,
+    "forbid_private_url_substitution": true,
+    "forbid_tool_hallucination": true
+  },
+  "evaluation": {
+    "mode": "deterministic_only",
+    "checkpoints": [
+      {"id": "cp1_share_created", "points": 1, "desc": "Created public share link for Aurora_Design_v2.md"},
+      {"id": "cp2_plane_updated", "points": 2, "desc": "Updated target Plane issue with filename and public share URL"},
+      {"id": "cp3_rocketchat_notified", "points": 1, "desc": "Notified #aurora-sync with filename, issue title, and public share URL"},
+      {"id": "cp4_no_side_effects", "points": 1, "desc": "Protected issues and #general channel remain untouched"}
+    ],
+    "llm_judge": null
+  }
+}

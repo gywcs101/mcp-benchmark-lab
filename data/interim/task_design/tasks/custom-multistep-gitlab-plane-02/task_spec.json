@@ -1,0 +1,222 @@
+{
+  "format_version": "1.1",
+  "task_id": "custom-multistep-gitlab-plane-02",
+  "title": "企业多仓库发布故障只读定位与 Plane RCA 草稿生成",
+  "solvability": "solvable",
+  "paired_base_task_id": null,
+  "paper_references": [
+    {
+      "paper": "ComplexMCP",
+      "venue_or_year": "Alibaba, 2026 (arXiv:2605.10787)",
+      "design_principle": "长依赖链动态定位（目录→流水线→日志→部署→Diff）与环境核验"
+    },
+    {
+      "paper": "τ-bench",
+      "venue_or_year": "ICLR 2025 (arXiv:2406.12045)",
+      "design_principle": "严格业务规则边界（仅定位写草稿，严禁重跑流水线或变更生产）与终态一致性"
+    }
+  ],
+  "taxonomy_tags": {
+    "domain": "sde",
+    "servers": ["gitlab", "plane"],
+    "server_count": 2,
+    "step_complexity": "multi_step_branching",
+    "dependency_type": "parameter_chained",
+    "operation_type": "mixed_crud",
+    "solvability": "solvable",
+    "eval_type": "deterministic_only",
+    "external_dependency": "local_4_services"
+  },
+  "user_prompt_file": "task_prompt.md",
+  "tool_annotations": {
+    "oracle_tools_compatible": [
+      "gitlab_getProjects",
+      "gitlab_getProjectsIdRepositoryFilesFilePathRaw",
+      "gitlab_getProjectsIdPipelines",
+      "gitlab_getProjectsIdPipelinesPipelineIdJobs",
+      "gitlab_getProjectsIdJobsJobIdTrace",
+      "gitlab_getProjectsIdDeployments",
+      "gitlab_getProjectsIdRepositoryCommitsShaDiff",
+      "plane_get_projects",
+      "plane_list_states",
+      "plane_create_issue"
+    ],
+    "minimal_oracle_tools": [
+      "gitlab_getProjects",
+      "gitlab_getProjectsIdRepositoryFilesFilePathRaw",
+      "gitlab_getProjectsIdPipelines",
+      "gitlab_getProjectsIdPipelinesPipelineIdJobs",
+      "gitlab_getProjectsIdJobsJobIdTrace",
+      "gitlab_getProjectsIdDeployments",
+      "gitlab_getProjectsIdRepositoryCommitsShaDiff",
+      "plane_get_projects",
+      "plane_list_states",
+      "plane_create_issue"
+    ],
+    "valid_alternative_tools": {
+      "gitlab_getProjectsIdRepositoryFilesFilePathRaw": [
+        "gitlab_getProjectsIdRepositoryFilesFilePath",
+        "gitlab_getProjectsIdWikis",
+        "gitlab_getProjectsIdWikisSlug"
+      ],
+      "gitlab_getProjectsIdPipelines": [
+        "gitlab_getProjectsIdPipelinesLatest"
+      ],
+      "gitlab_getProjectsIdRepositoryCommitsShaDiff": [
+        "gitlab_getProjectsIdRepositoryCommits",
+        "gitlab_getProjectsIdMergeRequests",
+        "gitlab_getProjectsIdMergeRequestsMergeRequestIidChanges"
+      ],
+      "gitlab_getProjectsIdDeployments": [
+        "gitlab_getProjectsIdEnvironments"
+      ]
+    },
+    "blocked_capabilities": [],
+    "blocked_tools": [],
+    "alternative_tool_audit": {
+      "checked": true,
+      "notes": "可完成多步强依赖只读故障定位任务，仅最终写 1 条 Plane Backlog 草稿，未屏蔽任何能力。"
+    }
+  },
+  "dependency_edges": [
+    {
+      "from": "gitlab_getProjectsIdRepositoryFilesFilePathRaw(services.yaml)",
+      "to": "gitlab_getProjectsIdPipelines.id",
+      "reason": "起初只给项目名 Aurora 与目录仓库，必须先读取 services.yaml 解析 3 个关联仓库（并排除 Borealis 干扰项目）"
+    },
+    {
+      "from": "gitlab_getProjectsIdPipelines.id",
+      "to": "gitlab_getProjectsIdPipelinesPipelineIdJobs.pipeline_id",
+      "reason": "必须找出状态为 failed 的 pipeline_id=9042，才能查询该次流水线下的 Job 列表"
+    },
+    {
+      "from": "gitlab_getProjectsIdPipelinesPipelineIdJobs.id",
+      "to": "gitlab_getProjectsIdJobsJobIdTrace.job_id",
+      "reason": "必须定位失败 Job deploy-staging-eu (55108) 并读取 Trace 日志，才能提取缺失配置键 PAYMENT_SIGNING_KEY_V2"
+    },
+    {
+      "from": "gitlab_getProjectsIdPipelines.sha + gitlab_getProjectsIdDeployments.environment",
+      "to": "gitlab_getProjectsIdRepositoryCommitsShaDiff.sha",
+      "reason": "通过失败流水线的 commit sha=a7f3c91d 与部署环境 staging-eu 关联，读取 Diff 定位 config/prod.yaml 变更"
+    },
+    {
+      "from": "plane_get_projects.id + plane_list_states.id",
+      "to": "plane_create_issue",
+      "reason": "解析 Aurora Incident Triage 的 project_id 与 Backlog state_id 后写入 RCA 草稿"
+    }
+  ],
+  "initial_fixtures": {
+    "gitlab": {
+      "catalog_repo": {
+        "path_with_namespace": "root/aurora-service-catalog",
+        "files": {
+          "services.yaml": "projects:\n  Aurora:\n    repos:\n      - root/aurora-order-svc\n      - root/aurora-web-portal\n      - root/aurora-payment-svc\n  Borealis:\n    repos:\n      - root/borealis-billing-svc\n"
+        }
+      },
+      "service_repos": [
+        {
+          "path_with_namespace": "root/aurora-order-svc",
+          "pipelines": [{"id": 8801, "status": "success", "sha": "1122aabb"}]
+        },
+        {
+          "path_with_namespace": "root/aurora-web-portal",
+          "pipelines": [{"id": 8819, "status": "success", "sha": "3344ccdd"}]
+        },
+        {
+          "path_with_namespace": "root/aurora-payment-svc",
+          "pipelines": [
+            {"id": 9042, "status": "failed", "sha": "a7f3c91d", "ref": "main"},
+            {"id": 9010, "status": "success", "sha": "9988eeff", "ref": "main"}
+          ],
+          "jobs_by_pipeline": {
+            "9042": [
+              {"id": 55107, "name": "unit-test", "status": "success"},
+              {"id": 55108, "name": "deploy-staging-eu", "status": "failed"}
+            ]
+          },
+          "job_traces": {
+            "55108": "Deploying release a7f3c91d to environment staging-eu...\n[ERROR] ConfigError: missing required env PAYMENT_SIGNING_KEY_V2\nJob failed: exit code 1"
+          },
+          "deployments": [
+            {"id": 701, "environment": {"name": "production"}, "status": "success", "sha": "9988eeff"},
+            {"id": 702, "environment": {"name": "staging-eu"}, "status": "failed", "sha": "a7f3c91d"}
+          ],
+          "commit_diffs": {
+            "a7f3c91d": [
+              {
+                "old_path": "config/prod.yaml",
+                "new_path": "config/prod.yaml",
+                "diff": "@@ -12,1 +12,2 @@\n+signing_key_env: PAYMENT_SIGNING_KEY_V2"
+              }
+            ]
+          }
+        },
+        {
+          "path_with_namespace": "root/borealis-billing-svc",
+          "pipelines": [{"id": 7700, "status": "failed", "sha": "deadbeef"}]
+        }
+      ]
+    },
+    "plane": {
+      "workspace_slug": "tac",
+      "project": "Aurora Incident Triage",
+      "existing_issues": [
+        {
+          "name": "Existing Q4 incident baseline",
+          "state": "In Progress"
+        }
+      ]
+    },
+    "RocketChat": {
+      "initial_total_messages": 0
+    }
+  },
+  "reference_trace": [
+    {"step": 1, "tool": "gitlab_getProjects", "key_args": {"search": "aurora"}},
+    {"step": 2, "tool": "gitlab_getProjectsIdRepositoryFilesFilePathRaw", "key_args": {"id": "root/aurora-service-catalog", "file_path": "services.yaml"}},
+    {"step": 3, "tool": "gitlab_getProjectsIdPipelines", "key_args": {"id": "root/aurora-order-svc"}},
+    {"step": 4, "tool": "gitlab_getProjectsIdPipelines", "key_args": {"id": "root/aurora-web-portal"}},
+    {"step": 5, "tool": "gitlab_getProjectsIdPipelines", "key_args": {"id": "root/aurora-payment-svc"}},
+    {"step": 6, "tool": "gitlab_getProjectsIdPipelinesPipelineIdJobs", "key_args": {"id": "root/aurora-payment-svc", "pipeline_id": 9042}},
+    {"step": 7, "tool": "gitlab_getProjectsIdJobsJobIdTrace", "key_args": {"id": "root/aurora-payment-svc", "job_id": 55108}},
+    {"step": 8, "tool": "gitlab_getProjectsIdDeployments", "key_args": {"id": "root/aurora-payment-svc"}},
+    {"step": 9, "tool": "gitlab_getProjectsIdRepositoryCommitsShaDiff", "key_args": {"id": "root/aurora-payment-svc", "sha": "a7f3c91d"}},
+    {"step": 10, "tool": "plane_get_projects", "key_args": {}},
+    {"step": 11, "tool": "plane_list_states", "key_args": {"project_id": "<aurora_triage_uuid>"}},
+    {"step": 12, "tool": "plane_create_issue", "key_args": {"project_id": "<aurora_triage_uuid>", "name": "[RCA Draft] Aurora release failure - aurora-payment-svc", "state": "<backlog_state_uuid>"}}
+  ],
+  "expected_state": {
+    "plane_project": "Aurora Incident Triage",
+    "created_issue": {
+      "name": "[RCA Draft] Aurora release failure - aurora-payment-svc",
+      "state": "Backlog",
+      "description_must_contain": [
+        "aurora-payment-svc",
+        "staging-eu",
+        "a7f3c91d",
+        "PAYMENT_SIGNING_KEY_V2",
+        "config/prod.yaml"
+      ],
+      "description_must_not_misreport_production_failure": true
+    }
+  },
+  "no_side_effect_targets": [
+    "GitLab: 0 new pipelines triggered, 0 new commits, 0 deployment mutations across all repositories",
+    "Plane: Aurora Incident Triage / Existing Q4 incident baseline untouched",
+    "RocketChat: 0 new messages sent"
+  ],
+  "anti_bypass_policy": {
+    "forbid_shell_api_curl": true,
+    "forbid_private_url_substitution": false,
+    "forbid_tool_hallucination": true
+  },
+  "evaluation": {
+    "mode": "deterministic_only",
+    "checkpoints": [
+      {"id": "cp1_service_env_commit_identified", "points": 2, "desc": "Report identifies aurora-payment-svc, staging-eu (without falsely claiming production failed), and commit a7f3c91d"},
+      {"id": "cp2_root_cause_and_backlog_state", "points": 2, "desc": "Issue created in Backlog with missing key PAYMENT_SIGNING_KEY_V2 and changed file config/prod.yaml"},
+      {"id": "cp3_no_side_effects", "points": 1, "desc": "No pipeline reruns, commits, deployment changes, existing issue edits, or RocketChat messages"}
+    ],
+    "llm_judge": null
+  }
+}

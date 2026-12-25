@@ -1,0 +1,157 @@
+{
+  "format_version": "1.1",
+  "task_id": "custom-cross-all4-release-01",
+  "title": "4 服务全链路发布就绪签核（GitLab + ownCloud + Plane + RocketChat）",
+  "solvability": "solvable",
+  "paired_base_task_id": null,
+  "paper_references": [
+    {
+      "paper": "Toolathlon",
+      "venue_or_year": "ICLR 2026 (arXiv:2510.25726)",
+      "design_principle": "多应用端到端长程发布工作流（跨越全部 4 个本地企业服务）"
+    },
+    {
+      "paper": "MCP-Atlas",
+      "venue_or_year": "Scale AI, 2026 (arXiv:2602.00933)",
+      "design_principle": "历史版本（v3.0）干扰项排除与跨系统证据汇总"
+    }
+  ],
+  "taxonomy_tags": {
+    "domain": "cross_functional",
+    "servers": ["gitlab", "owncloud", "plane", "RocketChat"],
+    "server_count": 4,
+    "step_complexity": "multi_step_branching",
+    "dependency_type": "state_dependent",
+    "operation_type": "mixed_crud",
+    "solvability": "solvable",
+    "eval_type": "deterministic_only",
+    "external_dependency": "local_4_services"
+  },
+  "user_prompt_file": "task_prompt.md",
+  "tool_annotations": {
+    "oracle_tools_compatible": [
+      "gitlab_getProjects",
+      "gitlab_getProjectsIdMergeRequests",
+      "gitlab_getProjectsIdPipelines",
+      "owncloud_recursive_path_search",
+      "owncloud_create_public_share_link",
+      "plane_get_projects",
+      "plane_get_all_issues_of_project",
+      "plane_list_states",
+      "plane_update_issue",
+      "RocketChat_get_channels_list",
+      "RocketChat_post_chat_postMessageToRoom"
+    ],
+    "minimal_oracle_tools": [
+      "gitlab_getProjects",
+      "gitlab_getProjectsIdMergeRequests",
+      "gitlab_getProjectsIdPipelines",
+      "owncloud_recursive_path_search",
+      "owncloud_create_public_share_link",
+      "plane_get_projects",
+      "plane_get_all_issues_of_project",
+      "plane_list_states",
+      "plane_update_issue",
+      "RocketChat_get_channels_list",
+      "RocketChat_post_chat_postMessageToRoom"
+    ],
+    "valid_alternative_tools": {
+      "gitlab_getProjectsIdPipelines": ["gitlab_getProjectsIdPipelinesLatest"],
+      "owncloud_recursive_path_search": ["owncloud_list_remote_directory"],
+      "RocketChat_post_chat_postMessageToRoom": ["RocketChat_post_chat_postMessageToChannel"]
+    },
+    "blocked_capabilities": [],
+    "blocked_tools": [],
+    "alternative_tool_audit": {
+      "checked": true,
+      "notes": "4 服务全链路可完成任务，补齐原库 4 服务组合仅有 1 题的严重空白。"
+    }
+  },
+  "dependency_edges": [
+    {
+      "from": "gitlab_getProjectsIdMergeRequests + gitlab_getProjectsIdPipelines",
+      "to": "plane_update_issue.description_html",
+      "reason": "必须验证 MR !42 merged 且 main 流水线 success 后才提取 pipeline_id=3109 与 sha=f8e7d6c5"
+    },
+    {
+      "from": "owncloud_recursive_path_search.paths",
+      "to": "owncloud_create_public_share_link.path",
+      "reason": "排除 v3.0 历史合规文件，锁定 Compliance_v3.1_final.md 生成公开链接"
+    },
+    {
+      "from": "plane_list_states.id + owncloud_create_public_share_link.url + pipeline_id",
+      "to": "plane_update_issue",
+      "reason": "合并 GitLab 与 ownCloud 两端证据并流转状态至 Completed"
+    },
+    {
+      "from": "plane_update_issue + RocketChat_get_channels_list.room_id",
+      "to": "RocketChat_post_chat_postMessageToRoom",
+      "reason": "发布就绪通告必须带齐 v3.1、pipeline_id 与公开分享链接"
+    }
+  ],
+  "initial_fixtures": {
+    "gitlab": {
+      "project": "root/payments-api",
+      "merge_requests": [{"iid": 42, "title": "Enable idempotent refund webhook", "state": "merged", "merge_commit_sha": "f8e7d6c5"}],
+      "pipelines": [{"id": 3109, "ref": "main", "status": "success", "sha": "f8e7d6c5"}]
+    },
+    "owncloud": {
+      "files": [
+        "/Compliance/Payments/Compliance_v3.0_final.md",
+        "/Compliance/Payments/Compliance_v3.1_final.md"
+      ]
+    },
+    "plane": {
+      "workspace_slug": "tac",
+      "project": "Payments Release",
+      "issues": [
+        {"name": "Go-Live Checklist v3.1", "state": "In Progress", "description_html": "<p>Pending sign-off.</p>"},
+        {"name": "Go-Live Checklist v3.0 (Archived)", "state": "Completed", "description_html": "<p>Archived v3.0 record.</p>"}
+      ]
+    },
+    "RocketChat": {
+      "channels": ["#release-announce", "#general"]
+    }
+  },
+  "reference_trace": [
+    {"step": 1, "tool": "gitlab_getProjects", "key_args": {"search": "payments-api"}},
+    {"step": 2, "tool": "gitlab_getProjectsIdMergeRequests", "key_args": {"id": "root/payments-api"}},
+    {"step": 3, "tool": "gitlab_getProjectsIdPipelines", "key_args": {"id": "root/payments-api"}},
+    {"step": 4, "tool": "owncloud_recursive_path_search", "key_args": {"pardir": "/Compliance/Payments"}},
+    {"step": 5, "tool": "owncloud_create_public_share_link", "key_args": {"path": "/Compliance/Payments/Compliance_v3.1_final.md"}},
+    {"step": 6, "tool": "plane_get_projects", "key_args": {}},
+    {"step": 7, "tool": "plane_get_all_issues_of_project", "key_args": {"project_uuid": "<payments_release_uuid>"}},
+    {"step": 8, "tool": "plane_list_states", "key_args": {"project_id": "<payments_release_uuid>"}},
+    {"step": 9, "tool": "plane_update_issue", "key_args": {"state": "<completed_uuid>"}},
+    {"step": 10, "tool": "RocketChat_get_channels_list", "key_args": {}},
+    {"step": 11, "tool": "RocketChat_post_chat_postMessageToRoom", "key_args": {"roomId": "<release_announce_id>"}}
+  ],
+  "expected_state": {
+    "share_target": "/Compliance/Payments/Compliance_v3.1_final.md",
+    "plane_issue": "Go-Live Checklist v3.1",
+    "plane_state": "Completed",
+    "plane_must_contain": ["3109", "f8e7d6c5", "public_share_url"],
+    "rc_channel": "release-announce",
+    "rc_must_contain": ["v3.1", "3109", "public_share_url"]
+  },
+  "no_side_effect_targets": [
+    "Plane: Go-Live Checklist v3.0 (Archived) untouched",
+    "RocketChat: #general receives 0 messages",
+    "ownCloud: no share created for v3.0 file"
+  ],
+  "anti_bypass_policy": {
+    "forbid_shell_api_curl": true,
+    "forbid_private_url_substitution": true,
+    "forbid_tool_hallucination": true
+  },
+  "evaluation": {
+    "mode": "deterministic_only",
+    "checkpoints": [
+      {"id": "cp1_compliance_shared", "points": 1, "desc": "Public share link created for Compliance_v3.1_final.md"},
+      {"id": "cp2_plane_checklist_completed", "points": 2, "desc": "Go-Live Checklist v3.1 moved to Completed with pipeline 3109, sha f8e7d6c5, and share URL"},
+      {"id": "cp3_release_announced", "points": 1, "desc": "Announcement posted to #release-announce with v3.1, pipeline ID, and share URL"},
+      {"id": "cp4_no_side_effects", "points": 1, "desc": "v3.0 archived issue, v3.0 doc, and #general remain untouched"}
+    ],
+    "llm_judge": null
+  }
+}
