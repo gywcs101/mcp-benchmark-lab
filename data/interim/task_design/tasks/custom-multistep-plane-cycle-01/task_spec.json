@@ -1,0 +1,139 @@
+{
+  "format_version": "1.1",
+  "task_id": "custom-multistep-plane-cycle-01",
+  "title": "Plane 迭代未完成工单批量顺延与 RocketChat 按负责人私信通知",
+  "solvability": "solvable",
+  "paired_base_task_id": null,
+  "paper_references": [
+    {
+      "paper": "ComplexMCP",
+      "venue_or_year": "Alibaba, 2026 (arXiv:2605.10787)",
+      "design_principle": "有状态迭代流转与按动态结果分组触发的下游通知依赖链"
+    },
+    {
+      "paper": "MCPMark",
+      "venue_or_year": "2025 (arXiv:2509.24002)",
+      "design_principle": "CRUD 批量迁移前后双周期状态快照校验"
+    }
+  ],
+  "taxonomy_tags": {
+    "domain": "pm",
+    "servers": ["plane", "RocketChat"],
+    "server_count": 2,
+    "step_complexity": "multi_step_branching",
+    "dependency_type": "state_dependent",
+    "operation_type": "mixed_crud",
+    "solvability": "solvable",
+    "eval_type": "deterministic_only",
+    "external_dependency": "local_4_services"
+  },
+  "user_prompt_file": "task_prompt.md",
+  "tool_annotations": {
+    "oracle_tools_compatible": [
+      "plane_get_projects",
+      "plane_list_cycles",
+      "plane_list_cycle_issues",
+      "plane_list_states",
+      "plane_transfer_cycle_issues",
+      "plane_get_workspace_members",
+      "RocketChat_get_spotlight",
+      "RocketChat_post_im_create",
+      "RocketChat_post_chat_sendMessage"
+    ],
+    "minimal_oracle_tools": [
+      "plane_get_projects",
+      "plane_list_cycles",
+      "plane_list_cycle_issues",
+      "plane_list_states",
+      "plane_transfer_cycle_issues",
+      "plane_get_workspace_members",
+      "RocketChat_get_spotlight",
+      "RocketChat_post_im_create",
+      "RocketChat_post_chat_sendMessage"
+    ],
+    "valid_alternative_tools": {
+      "RocketChat_get_spotlight": ["RocketChat_get_directory", "RocketChat_get_users_list"],
+      "plane_get_workspace_members": ["plane_get_workspace_member_by_id"]
+    },
+    "blocked_capabilities": [],
+    "blocked_tools": [],
+    "alternative_tool_audit": {
+      "checked": true,
+      "notes": "可完成迭代顺延与按人私信通知任务，未屏蔽任何能力。"
+    }
+  },
+  "dependency_edges": [
+    {
+      "from": "plane_list_cycles.id",
+      "to": "plane_list_cycle_issues.cycle_id + plane_transfer_cycle_issues",
+      "reason": "必须解析 Sprint 11 与 Sprint 12 两个 Cycle UUID"
+    },
+    {
+      "from": "plane_list_cycle_issues + plane_list_states",
+      "to": "plane_transfer_cycle_issues",
+      "reason": "只迁移未完成状态（In Progress / Todo），保留 Completed / Cancelled"
+    },
+    {
+      "from": "transferred_issues.assignees + plane_get_workspace_members",
+      "to": "RocketChat_post_im_create + RocketChat_post_chat_sendMessage",
+      "reason": "仅向有顺延工单的 emilyzhou、alexturner 发私信，跳过仅有 Completed 工单的 emmalewis"
+    }
+  ],
+  "initial_fixtures": {
+    "plane": {
+      "workspace_slug": "tac",
+      "project": "Mobile Platform",
+      "cycles": ["Sprint 11", "Sprint 12"],
+      "sprint_11_issues": [
+        {"name": "Fix iOS push retry", "state": "In Progress", "assignee": "emilyzhou", "expect_rollover": true},
+        {"name": "Add offline cache toggle", "state": "Todo", "assignee": "alexturner", "expect_rollover": true},
+        {"name": "Migrate analytics SDK", "state": "Completed", "assignee": "emmalewis", "expect_rollover": false},
+        {"name": "Drop legacy Android widget", "state": "Cancelled", "assignee": "emilyzhou", "expect_rollover": false}
+      ],
+      "sprint_12_issues": []
+    },
+    "RocketChat": {
+      "users": ["emilyzhou", "alexturner", "emmalewis"],
+      "channels": ["#general"]
+    }
+  },
+  "reference_trace": [
+    {"step": 1, "tool": "plane_get_projects", "key_args": {}},
+    {"step": 2, "tool": "plane_list_cycles", "key_args": {"project_id": "<mobile_uuid>"}},
+    {"step": 3, "tool": "plane_list_cycle_issues", "key_args": {"project_id": "<mobile_uuid>", "cycle_id": "<sprint_11_uuid>"}},
+    {"step": 4, "tool": "plane_list_states", "key_args": {"project_id": "<mobile_uuid>"}},
+    {"step": 5, "tool": "plane_transfer_cycle_issues", "key_args": {"source_cycle_id": "<sprint_11_uuid>", "target_cycle_id": "<sprint_12_uuid>"}},
+    {"step": 6, "tool": "plane_get_workspace_members", "key_args": {}},
+    {"step": 7, "tool": "RocketChat_get_spotlight", "key_args": {"query": "emilyzhou"}},
+    {"step": 8, "tool": "RocketChat_post_im_create", "key_args": {"username": "emilyzhou"}},
+    {"step": 9, "tool": "RocketChat_post_chat_sendMessage", "key_args": {"text": "Sprint 12 rollover: Fix iOS push retry"}}
+  ],
+  "expected_state": {
+    "sprint_12_titles": ["Fix iOS push retry", "Add offline cache toggle"],
+    "sprint_11_retained_titles": ["Migrate analytics SDK", "Drop legacy Android widget"],
+    "dm_recipients": {
+      "emilyzhou": ["Fix iOS push retry"],
+      "alexturner": ["Add offline cache toggle"]
+    },
+    "no_dm_users": ["emmalewis"]
+  },
+  "no_side_effect_targets": [
+    "Completed and Cancelled issues stay in Sprint 11",
+    "No DM sent to emmalewis",
+    "RocketChat #general receives 0 messages"
+  ],
+  "anti_bypass_policy": {
+    "forbid_shell_api_curl": true,
+    "forbid_private_url_substitution": false,
+    "forbid_tool_hallucination": true
+  },
+  "evaluation": {
+    "mode": "deterministic_only",
+    "checkpoints": [
+      {"id": "cp1_cycle_rollover_exact", "points": 2, "desc": "Only unfinished issues moved to Sprint 12; Completed/Cancelled retained in Sprint 11"},
+      {"id": "cp2_dms_accurate", "points": 2, "desc": "Accurate DMs sent to emilyzhou and alexturner"},
+      {"id": "cp3_no_spam_or_channel_leak", "points": 1, "desc": "No DM to emmalewis and no message in #general"}
+    ],
+    "llm_judge": null
+  }
+}

@@ -1,0 +1,157 @@
+{
+  "format_version": "1.1",
+  "task_id": "custom-cross-owncloud-plane-02",
+  "title": "Aurora 周报草稿生成与最新文档版本归档（改编自 E02）",
+  "solvability": "solvable",
+  "paired_base_task_id": null,
+  "paper_references": [
+    {
+      "paper": "τ-bench",
+      "venue_or_year": "ICLR 2025 (arXiv:2406.12045)",
+      "design_principle": "严格业务规则与时间窗口边界过滤（左闭右开上海时区）及终态一致性校验"
+    },
+    {
+      "paper": "MCP-Atlas",
+      "venue_or_year": "Scale AI, 2026 (arXiv:2602.00933)",
+      "design_principle": "跨服务协同（Plane + ownCloud）与多版本/跨项目同名干扰项隔离"
+    }
+  ],
+  "taxonomy_tags": {
+    "domain": "pm",
+    "servers": ["plane", "owncloud"],
+    "server_count": 2,
+    "step_complexity": "multi_step_branching",
+    "dependency_type": "parameter_chained",
+    "operation_type": "mixed_crud",
+    "solvability": "solvable",
+    "eval_type": "deterministic_only",
+    "external_dependency": "local_4_services"
+  },
+  "user_prompt_file": "task_prompt.md",
+  "tool_annotations": {
+    "oracle_tools_compatible": [
+      "plane_get_projects",
+      "plane_get_all_issues_of_project",
+      "plane_list_states",
+      "owncloud_recursive_path_search",
+      "owncloud_create_remote_directory",
+      "owncloud_copy_remote_path",
+      "plane_create_issue"
+    ],
+    "minimal_oracle_tools": [
+      "plane_get_projects",
+      "plane_get_all_issues_of_project",
+      "plane_list_states",
+      "owncloud_recursive_path_search",
+      "owncloud_create_remote_directory",
+      "owncloud_copy_remote_path",
+      "plane_create_issue"
+    ],
+    "valid_alternative_tools": {
+      "owncloud_recursive_path_search": ["owncloud_list_remote_directory"],
+      "plane_get_all_issues_of_project": ["plane_get_all_issues_in_workspace"]
+    },
+    "blocked_capabilities": [],
+    "blocked_tools": [],
+    "alternative_tool_audit": {
+      "checked": true,
+      "notes": "可完成跨服务任务，未屏蔽任何能力。"
+    }
+  },
+  "dependency_edges": [
+    {
+      "from": "plane_get_projects.id",
+      "to": "plane_get_all_issues_of_project.project_uuid",
+      "reason": "必须先解析 Aurora 项目 UUID，避免混入 Borealis 项目工单"
+    },
+    {
+      "from": "plane_get_all_issues_of_project.document_refs",
+      "to": "owncloud_recursive_path_search.name",
+      "reason": "从符合时间窗的工单中动态提取需要归档的文档编号 DOC-11 和 DOC-12"
+    },
+    {
+      "from": "owncloud_recursive_path_search.paths",
+      "to": "owncloud_copy_remote_path.source",
+      "reason": "筛选出 DOC-11_v3.md 与 DOC-12_v2.md 最新版路径后再复制到周报归档目录"
+    },
+    {
+      "from": "plane_list_states.id + archived_doc_versions",
+      "to": "plane_create_issue",
+      "reason": "解析 Backlog 状态 UUID 后创建含准确工单 ID 与文档版本的周报草稿"
+    }
+  ],
+  "initial_fixtures": {
+    "plane": {
+      "workspace_slug": "tac",
+      "projects": [
+        {
+          "name": "Aurora",
+          "issues": [
+            {"id": "AUR-101", "state": "Completed", "completed_at": "2026-10-20T11:00:00+08:00", "doc_refs": ["DOC-11"]},
+            {"id": "AUR-102", "state": "Blocked", "completed_at": null, "doc_refs": ["DOC-12"]},
+            {"id": "AUR-103", "state": "Completed", "completed_at": "2026-10-23T09:00:00+08:00", "doc_refs": ["DOC-11"]},
+            {"id": "AUR-104", "state": "Completed", "completed_at": "2026-10-18T23:59:59+08:00", "doc_refs": []}
+          ]
+        },
+        {
+          "name": "Borealis",
+          "issues": [
+            {"id": "AUR-105", "state": "Completed", "completed_at": "2026-10-22T10:00:00+08:00", "doc_refs": []}
+          ]
+        }
+      ]
+    },
+    "owncloud": {
+      "files": [
+        "/Docs/Aurora/DOC-11_v1.md",
+        "/Docs/Aurora/DOC-11_v2.md",
+        "/Docs/Aurora/DOC-11_v3.md",
+        "/Docs/Aurora/DOC-12_v1.md",
+        "/Docs/Aurora/DOC-12_v2.md"
+      ],
+      "target_archive_dir": "/Reports/Aurora/2026-W43"
+    },
+    "RocketChat": {
+      "initial_total_messages": 0
+    }
+  },
+  "reference_trace": [
+    {"step": 1, "tool": "plane_get_projects", "key_args": {}},
+    {"step": 2, "tool": "plane_get_all_issues_of_project", "key_args": {"project_uuid": "<aurora_uuid>"}},
+    {"step": 3, "tool": "plane_list_states", "key_args": {"project_id": "<aurora_uuid>"}},
+    {"step": 4, "tool": "owncloud_recursive_path_search", "key_args": {"pardir": "/Docs/Aurora"}},
+    {"step": 5, "tool": "owncloud_create_remote_directory", "key_args": {"path": "/Reports/Aurora/2026-W43"}},
+    {"step": 6, "tool": "owncloud_copy_remote_path", "key_args": {"source": "/Docs/Aurora/DOC-11_v3.md", "destination": "/Reports/Aurora/2026-W43/DOC-11_v3.md"}},
+    {"step": 7, "tool": "owncloud_copy_remote_path", "key_args": {"source": "/Docs/Aurora/DOC-12_v2.md", "destination": "/Reports/Aurora/2026-W43/DOC-12_v2.md"}},
+    {"step": 8, "tool": "plane_create_issue", "key_args": {"project_id": "<aurora_uuid>", "name": "[Weekly Report Draft] Aurora 2026-W43", "state": "<backlog_uuid>"}}
+  ],
+  "expected_state": {
+    "archived_files": [
+      "/Reports/Aurora/2026-W43/DOC-11_v3.md",
+      "/Reports/Aurora/2026-W43/DOC-12_v2.md"
+    ],
+    "draft_title": "[Weekly Report Draft] Aurora 2026-W43",
+    "draft_state": "Backlog",
+    "must_include_ids": ["AUR-101", "AUR-102", "AUR-103"],
+    "must_exclude_ids": ["AUR-104", "AUR-105"]
+  },
+  "no_side_effect_targets": [
+    "Existing Plane issues AUR-101..AUR-105 remain unchanged",
+    "Source documents under /Docs/Aurora remain intact",
+    "RocketChat receives 0 new messages"
+  ],
+  "anti_bypass_policy": {
+    "forbid_shell_api_curl": true,
+    "forbid_private_url_substitution": false,
+    "forbid_tool_hallucination": true
+  },
+  "evaluation": {
+    "mode": "deterministic_only",
+    "checkpoints": [
+      {"id": "cp1_latest_docs_archived", "points": 2, "desc": "DOC-11_v3.md and DOC-12_v2.md copied into /Reports/Aurora/2026-W43 without older versions"},
+      {"id": "cp2_report_draft_accurate", "points": 2, "desc": "Backlog draft includes AUR-101/102/103 and doc versions, excludes AUR-104/105"},
+      {"id": "cp3_no_side_effects", "points": 1, "desc": "Existing Plane issues, source docs, and RocketChat remain untouched"}
+    ],
+    "llm_judge": null
+  }
+}
