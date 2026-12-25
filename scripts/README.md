@@ -7,6 +7,7 @@
 | `annotation/` | 任务标注数据的校验、导出、合并 | `check_annotations.py`、`generate_xlsx.py` |
 | `env/` | 环境与外部依赖可用性检查 | `check_env.py`、`ping_tools.sh`、账号/订阅可用性探测 |
 | `benchmark/` | benchmark 部署、批量试跑、结果汇总 | 任务筛选、批量评测入口、结果聚合 |
+| `task_design/` | 新增任务空白统计、14 题 schema/自测校验与前端目录导出 | `analyze_the_mcp_company.py`、`validate_all_tasks.py`、`export_tasks_catalog.py` |
 
 ## 通用要求
 
