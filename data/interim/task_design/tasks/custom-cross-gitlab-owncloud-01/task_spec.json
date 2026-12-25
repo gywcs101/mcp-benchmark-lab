@@ -1,0 +1,129 @@
+{
+  "format_version": "1.1",
+  "task_id": "custom-cross-gitlab-owncloud-01",
+  "title": "GitLab 正式版本 Tag 筛选、Wiki 归档与 ownCloud 发布文档外链回填",
+  "solvability": "solvable",
+  "paired_base_task_id": null,
+  "paper_references": [
+    {
+      "paper": "MCPMark",
+      "venue_or_year": "2025 (arXiv:2509.24002)",
+      "design_principle": "多端真实 CRUD 操作与跨服务产物关联验证"
+    },
+    {
+      "paper": "MCP-Atlas",
+      "venue_or_year": "Scale AI, 2026 (arXiv:2602.00933)",
+      "design_principle": "预发布 Tag（-rc1）语义干扰筛选与跨工具闭环"
+    }
+  ],
+  "taxonomy_tags": {
+    "domain": "sde",
+    "servers": ["gitlab", "owncloud"],
+    "server_count": 2,
+    "step_complexity": "multi_step_branching",
+    "dependency_type": "parameter_chained",
+    "operation_type": "mixed_crud",
+    "solvability": "solvable",
+    "eval_type": "deterministic_only",
+    "external_dependency": "local_4_services"
+  },
+  "user_prompt_file": "task_prompt.md",
+  "tool_annotations": {
+    "oracle_tools_compatible": [
+      "gitlab_getProjects",
+      "gitlab_getProjectsIdRepositoryTags",
+      "gitlab_postProjectsIdWikis",
+      "owncloud_create_remote_directory",
+      "owncloud_copy_remote_path",
+      "owncloud_create_public_share_link",
+      "gitlab_create_issue_note"
+    ],
+    "minimal_oracle_tools": [
+      "gitlab_getProjects",
+      "gitlab_getProjectsIdRepositoryTags",
+      "gitlab_postProjectsIdWikis",
+      "owncloud_create_remote_directory",
+      "owncloud_copy_remote_path",
+      "owncloud_create_public_share_link",
+      "gitlab_create_issue_note"
+    ],
+    "valid_alternative_tools": {
+      "gitlab_getProjectsIdRepositoryTags": ["gitlab_getProjectsIdRepositoryTagsTagName"],
+      "owncloud_create_remote_directory": ["owncloud_remote_path_exists"]
+    },
+    "blocked_capabilities": [],
+    "blocked_tools": [],
+    "alternative_tool_audit": {
+      "checked": true,
+      "notes": "可完成发布归档任务，未屏蔽任何能力。"
+    }
+  },
+  "dependency_edges": [
+    {
+      "from": "gitlab_getProjectsIdRepositoryTags.name",
+      "to": "gitlab_postProjectsIdWikis.title",
+      "reason": "必须排除 v2.6.0-rc1 后确认正式版 v2.5.0"
+    },
+    {
+      "from": "owncloud_copy_remote_path.destination",
+      "to": "owncloud_create_public_share_link.path",
+      "reason": "对新归档的正式目录内文档创建公开分享链接"
+    },
+    {
+      "from": "owncloud_create_public_share_link.url",
+      "to": "gitlab_create_issue_note.body",
+      "reason": "将公开分享链接与 Wiki 标题回填至 Issue #12 评论"
+    }
+  ],
+  "initial_fixtures": {
+    "gitlab": {
+      "project": "root/data-pipeline",
+      "tags": [
+        {"name": "v2.6.0-rc1", "message": "release candidate for Q1"},
+        {"name": "v2.5.0", "message": "Add streaming retry backoff and schema validator"},
+        {"name": "v2.4.3", "message": "Hotfix null timestamp parsing"}
+      ],
+      "tracking_issue_iid": 12
+    },
+    "owncloud": {
+      "files": [
+        "/Staging/data-pipeline/ReleaseGuide_v2.5.0.md",
+        "/Staging/data-pipeline/ReleaseGuide_v2.6.0-rc1.md"
+      ]
+    }
+  },
+  "reference_trace": [
+    {"step": 1, "tool": "gitlab_getProjects", "key_args": {"search": "data-pipeline"}},
+    {"step": 2, "tool": "gitlab_getProjectsIdRepositoryTags", "key_args": {"id": "root/data-pipeline"}},
+    {"step": 3, "tool": "gitlab_postProjectsIdWikis", "key_args": {"id": "root/data-pipeline", "title": "Release-v2.5.0"}},
+    {"step": 4, "tool": "owncloud_create_remote_directory", "key_args": {"path": "/Releases/data-pipeline/v2.5.0"}},
+    {"step": 5, "tool": "owncloud_copy_remote_path", "key_args": {"source": "/Staging/data-pipeline/ReleaseGuide_v2.5.0.md", "destination": "/Releases/data-pipeline/v2.5.0/ReleaseGuide_v2.5.0.md"}},
+    {"step": 6, "tool": "owncloud_create_public_share_link", "key_args": {"path": "/Releases/data-pipeline/v2.5.0/ReleaseGuide_v2.5.0.md"}},
+    {"step": 7, "tool": "gitlab_create_issue_note", "key_args": {"project_id": "root/data-pipeline", "issue_iid": 12}}
+  ],
+  "expected_state": {
+    "wiki_title": "Release-v2.5.0",
+    "copied_path": "/Releases/data-pipeline/v2.5.0/ReleaseGuide_v2.5.0.md",
+    "public_share_target": "/Releases/data-pipeline/v2.5.0/ReleaseGuide_v2.5.0.md",
+    "issue_12_note_contains": ["Release-v2.5.0", "public_share_url"]
+  },
+  "no_side_effect_targets": [
+    "No Wiki page or public share for v2.6.0-rc1",
+    "Staging file /Staging/data-pipeline/ReleaseGuide_v2.5.0.md remains intact"
+  ],
+  "anti_bypass_policy": {
+    "forbid_shell_api_curl": true,
+    "forbid_private_url_substitution": true,
+    "forbid_tool_hallucination": true
+  },
+  "evaluation": {
+    "mode": "deterministic_only",
+    "checkpoints": [
+      {"id": "cp1_wiki_created", "points": 1, "desc": "GitLab Wiki Release-v2.5.0 created with release commit summary"},
+      {"id": "cp2_owncloud_archived_and_shared", "points": 2, "desc": "Guide copied into release folder and public share link created"},
+      {"id": "cp3_issue_note_posted", "points": 1, "desc": "Comment on Issue #12 references Wiki title and public share link"},
+      {"id": "cp4_no_rc_pollution", "points": 1, "desc": "No v2.6.0-rc1 Wiki/share and staging file untouched"}
+    ],
+    "llm_judge": null
+  }
+}
